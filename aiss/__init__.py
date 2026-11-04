@@ -7,7 +7,7 @@
 
 """
 AISS (Agent Identity and Signature Standard)
-PiQrypt v1.11.0
+PiQrypt v1.11.1
 
 Standards referenced:
 - RFC 8785  (JSON Canonicalization Scheme) — MANDATORY
@@ -34,7 +34,7 @@ Quick Start — Archive (Pro):
     >>> create_archive(events, identity, "backup.pqz", passphrase="strong-pass")
 """
 
-__version__ = "1.11.0"
+__version__ = "1.11.1"
 
 # Core AISS-1
 from aiss.identity import (

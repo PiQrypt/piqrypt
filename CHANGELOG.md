@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.11.1] - 2026-11-04
+
+### Added
+
+- **Hermes Agent plugin discovery.** `pip install piqrypt` now registers the `piqrypt-audit`
+  plugin under the `hermes_agent.plugins` entry-point group (`bridges.hermes`). Enable it with
+  `hermes plugins enable piqrypt-audit`. There is no separate `piqrypt-hermes` package.
+
+### Fixed
+
+- **Hermes bridge tool hooks.** The bridge read a `params` argument while Hermes passes `args`.
+  Because `pre_tool_call` is fail-closed in Hermes, this could block tool calls. Handlers now
+  accept `args` (and `params` for compatibility), never raise, and never block a tool call.
+- **Hermes bridge stored no event.** It imported the `piqrypt` facade, which does not export
+  `store_event`, `compute_event_hash` or `load_identity`. It now uses the `aiss` engine API.
+- **Hermes bridge events were not chained.** `previous_hash` was never passed to `stamp_event`.
+  Events are now hash-chained, and with a persistent identity (`PIQRYPT_AGENT_NAME`, optional
+  `PIQRYPT_PASSPHRASE`) the chain continues across restarts. Stamping is serialised so that
+  parallel tool calls cannot fork the chain.
+- **Hermes bridge console noise.** The engine's per-event INFO line no longer prints to the
+  Hermes terminal (set `PIQRYPT_LOG_LEVEL=INFO` to see it again).
+- **`bridges/hermes/plugin.yaml`** declared `requires:` (ignored by Hermes); it now declares
+  `python_dependencies`.
+
+### Behaviour changes
+
+The Hermes bridge no longer reads `PIQRYPT_IDENTITY_FILE` (it never worked) and logs a warning
+if the variable is set. Use `PIQRYPT_AGENT_NAME` instead.
+
 ## [1.11.0] - 2026-10-27
 
 ### Added

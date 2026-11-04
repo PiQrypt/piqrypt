@@ -1,7 +1,7 @@
 # OpenClaw Integration Guide
 
-**Version:** 1.11.0
-**Date:** 2026-10-27
+**Version:** 1.11.1
+**Date:** 2026-11-04
 **Status:** Current
 
 ---
