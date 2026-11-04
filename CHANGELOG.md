@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 The Hermes bridge no longer reads `PIQRYPT_IDENTITY_FILE` (it never worked) and logs a warning
 if the variable is set. Use `PIQRYPT_AGENT_NAME` instead.
 
+---
+
 ## [1.11.0] - 2026-10-27
 
 ### Added
