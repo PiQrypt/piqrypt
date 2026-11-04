@@ -83,6 +83,11 @@ dev = [
 piqrypt         = "cli.main:main"
 piqrypt-welcome = "cli.onboarding_welcome:main"
 
+# Hermes Agent discovers the bundled plugin once piqrypt is installed:
+#   hermes plugins enable piqrypt-audit
+[project.entry-points."hermes_agent.plugins"]
+piqrypt-audit = "bridges.hermes"
+
 [project.urls]
 Homepage      = "https://piqrypt.com"
 Documentation = "https://github.com/piqrypt/piqrypt"

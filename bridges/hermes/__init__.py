@@ -3,7 +3,7 @@
 # e-Soleau: DSO2026006483 (19/02/2026) — DSO2026009143 (12/03/2026)
 
 """
-piqrypt-hermes — PiQrypt plugin for Hermes Agent  v1.0.0
+PiQrypt audit plugin for Hermes Agent (piqrypt-audit)  v1.0.0
 
 Hermes plugin that adds a cryptographic audit trail to every tool call.
 
@@ -19,7 +19,7 @@ Hook payloads follow the Hermes observer-hook contract: tool hooks receive
 tool_name / args / result (plus tool_call_id, session_id, ...) as keyword arguments.
 
 Installation (pip):
-    pip install piqrypt-hermes
+    pip install piqrypt
     hermes plugins enable piqrypt-audit
 
 Installation (directory):

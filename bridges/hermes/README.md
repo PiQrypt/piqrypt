@@ -1,4 +1,4 @@
-# piqrypt-hermes
+# PiQrypt audit plugin for Hermes Agent
 
 **PiQrypt cryptographic audit trail plugin for [Hermes Agent](https://github.com/NousResearch/hermes-agent)**
 
@@ -26,9 +26,11 @@ The plugin follows the Hermes hook contract (tool hooks receive `tool_name`, `ar
 ## Installation
 
 ```bash
-pip install piqrypt piqrypt-hermes
+pip install piqrypt
 hermes plugins enable piqrypt-audit
 ```
+
+The plugin ships inside the `piqrypt` package and registers itself with Hermes as `piqrypt-audit`: there is no separate package to install.
 
 Or from the PiQrypt source repo (the engine is still needed: `pip install piqrypt`):
 

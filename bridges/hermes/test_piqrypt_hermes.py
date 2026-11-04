@@ -16,6 +16,7 @@ import hashlib
 import inspect
 import json
 import os
+import pathlib
 import sys
 import threading
 import time
@@ -427,6 +428,20 @@ class TestPiQryptHermesPlugin(unittest.TestCase):
         self.assertTrue(_events)
         self.assertNotEqual(_events[0]["agent_id"], "AGENT_PERSISTENT")
         self.assertEqual(set(_store_names), {"hermes"})
+
+
+class TestPackaging(unittest.TestCase):
+
+    def test_root_pyproject_declares_hermes_entry_point(self):
+        """`pip install piqrypt` must be enough for `hermes plugins enable piqrypt-audit`."""
+        root = pathlib.Path(__file__).resolve().parents[2] / "pyproject.toml"
+        if not root.is_file():
+            self.skipTest("source tree not available")
+        text = root.read_text(encoding="utf-8")
+        self.assertRegex(
+            text,
+            r'\[project\.entry-points\."hermes_agent\.plugins"\]\s+piqrypt-audit\s*=\s*"bridges\.hermes"',
+        )
 
 
 if __name__ == "__main__":
