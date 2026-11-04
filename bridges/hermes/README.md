@@ -2,7 +2,7 @@
 
 **PiQrypt cryptographic audit trail plugin for [Hermes Agent](https://github.com/NousResearch/hermes-agent)**
 
-Every tool call Hermes makes — `bash`, `web_search`, `file_read`, and all others — is stamped with an Ed25519 signature and linked into a tamper-evident hash chain. The full audit trail is stored locally and visualized in Vigil (`localhost:8421`).
+Every tool call Hermes makes — `terminal`, `web_search`, `read_file`, and all others — is stamped with an Ed25519 signature and linked into a tamper-evident hash chain. The full audit trail is stored locally and visualized in Vigil (`localhost:8421`).
 
 ---
 
@@ -10,13 +10,16 @@ Every tool call Hermes makes — `bash`, `web_search`, `file_read`, and all othe
 
 | Hook | Event stamped |
 |------|--------------|
-| `on_session_start` | `agent_initialized` |
-| `pre_tool_call` | `tool_intent` (params hashed, never stored raw) |
-| `post_tool_call` | `tool_result` (result hashed, chained to intent) |
+| plugin load | `agent_initialized` |
+| `on_session_start` | `session_start` |
+| `pre_tool_call` | `tool_intent` (args hashed, never stored raw) |
+| `post_tool_call` | `tool_result` (result hashed; same `tool_call_id` as the intent) |
 | `pre_llm_call` | Injects recent PiQrypt memory context into the LLM turn |
-| `on_session_end` | `session_end` with total event count |
+| `on_session_end` | `session_end` with total event count (Hermes fires it at the end of each agent run) |
 
-All events are signed with Ed25519, hash-chained (each event includes the hash of the previous one), and stored locally under `~/.piqrypt/`.
+All events are signed with Ed25519, hash-chained (each event includes the hash of the previous one), and stored locally under `~/.piqrypt/agents/<agent name>/`. With a persistent identity the chain continues across Hermes restarts.
+
+The plugin follows the Hermes hook contract (tool hooks receive `tool_name`, `args`, `result`, `tool_call_id`, … as keyword arguments) and never blocks or modifies a tool call.
 
 ---
 
@@ -27,9 +30,10 @@ pip install piqrypt piqrypt-hermes
 hermes plugins enable piqrypt-audit
 ```
 
-Or from the PiQrypt source repo:
+Or from the PiQrypt source repo (the engine is still needed: `pip install piqrypt`):
 
 ```bash
+pip install piqrypt
 cp -r bridges/hermes ~/.hermes/plugins/piqrypt-audit
 hermes plugins enable piqrypt-audit
 ```
@@ -38,22 +42,20 @@ hermes plugins enable piqrypt-audit
 
 ## Identity setup
 
-PiQrypt needs to know which agent identity to use for signing. Three options:
+PiQrypt needs to know which agent identity to use for signing. Two options:
 
 **Option 1 — Named agent (recommended)**
 ```bash
-piqrypt init          # creates an identity if you don't have one
+piqrypt init --name hermes     # creates the identity
 export PIQRYPT_AGENT_NAME=hermes
+export PIQRYPT_PASSPHRASE=...  # only if the key is encrypted
 ```
 
-**Option 2 — Identity file**
-```bash
-export PIQRYPT_IDENTITY_FILE=~/.piqrypt/agents/hermes/identity.json
-```
-
-**Option 3 — Ephemeral (default)**
+**Option 2 — Ephemeral (default)**
 No configuration needed. A new keypair is generated each session.
 The audit trail is still valid, but not linkable across sessions.
+
+If the named identity cannot be loaded (unknown agent, wrong passphrase), the plugin logs an error and falls back to an ephemeral keypair.
 
 ---
 
@@ -90,9 +92,10 @@ The injected context looks like:
 
 | Env var | Default | Description |
 |---------|---------|-------------|
-| `PIQRYPT_IDENTITY_FILE` | — | Path to a saved identity `.json` |
-| `PIQRYPT_AGENT_NAME` | `hermes` | Agent name in `~/.piqrypt/agents/` |
+| `PIQRYPT_AGENT_NAME` | `hermes` | Agent name in `~/.piqrypt/agents/` (persistent identity + event store) |
+| `PIQRYPT_PASSPHRASE` | — | Passphrase of the agent key, if encrypted |
 | `PIQRYPT_MEMORY_DEPTH` | `10` | Number of recent events to inject per turn |
+| `PIQRYPT_LOG_LEVEL` | `WARNING` (inside Hermes) | Engine log level; set `INFO` to see one line per stored event |
 
 ---
 
@@ -102,6 +105,7 @@ The injected context looks like:
 - **Tamper-evidence** — any retroactive modification breaks the hash chain
 - **Privacy** — raw params and results are never stored; only their SHA-256 hashes
 - **Local-first** — nothing leaves your machine; no server, no account required
+- **Fail-open** — if an event cannot be stamped or stored, the error is logged and Hermes keeps running; the plugin never blocks a tool call
 - **Post-quantum ready** — upgrade to ML-DSA-65 with `pip install piqrypt[post-quantum]`
 
 ---
