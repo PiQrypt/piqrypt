@@ -100,13 +100,37 @@ def _write_marker(data: Dict[str, Any]) -> None:
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
-def start_trial(timeout: float = 60.0) -> Dict[str, Any]:
+import re as _re
+
+_REF_RE = _re.compile(r'^[a-z0-9_-]{1,32}$')
+
+
+def _validate_ref(ref: Optional[str]) -> Optional[str]:
+    """Return the ref unchanged if valid, or raise TrialError."""
+    if ref is None:
+        return None
+    if not _REF_RE.match(ref):
+        raise TrialError(
+            "invalid_ref",
+            "--ref must be 1-32 characters: lowercase letters, digits, hyphens, underscores.",
+        )
+    return ref
+
+
+def start_trial(timeout: float = 60.0, ref: Optional[str] = None) -> Dict[str, Any]:
     """
     Request a 30-day Pro trial token from the Trust Server and activate it.
+
+    Args:
+        timeout: HTTP request timeout in seconds.
+        ref:     Optional acquisition label ([a-z0-9_-], max 32 chars).
+                 Stored server-side for channel tracking; never personal data.
 
     Returns a dict with license_id, expires_at, trial_days, days_left.
     Raises TrialError on any failure.
     """
+    ref = _validate_ref(ref)
+
     import aiss
     from aiss import license as _lic
 
@@ -141,7 +165,9 @@ def start_trial(timeout: float = 60.0) -> Dict[str, Any]:
     from aiss.telemetry import _telemetry
     iid = _telemetry.installation_id
     endpoint = os.environ.get("PIQRYPT_TRIAL_ENDPOINT", DEFAULT_ENDPOINT)
-    body = {"installation_id": iid, "client_version": aiss.__version__}
+    body: Dict[str, Any] = {"installation_id": iid, "client_version": aiss.__version__}
+    if ref is not None:
+        body["ref"] = ref
     try:
         status, data = _post_json(endpoint, body, timeout)
     except Exception as exc:
