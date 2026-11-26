@@ -99,31 +99,38 @@ event = aiss.stamp_event(
     {"action": "recommendation", "asset": "AAPL", "confidence": 0.94}
 )
 aiss.store_event(event)
-aiss.verify_chain([event])  # ✅ Chain verified — 1 event, 0 anomalies
+
+identity = aiss.export_identity(agent_id, public_key)
+aiss.verify_chain([event], identity)  # ✅ Chain verified — 1 event, 0 anomalies
 ```
 
 LangChain — one parameter, agent unchanged:
 
 ```python
-from piqrypt.bridges.langchain import PiQryptCallbackHandler
+from bridges.langchain import PiQryptCallbackHandler
 from langchain.agents import AgentExecutor
 
 agent = AgentExecutor(
     agent=your_agent, tools=your_tools,
     callbacks=[PiQryptCallbackHandler(identity=agent_id)]
 )
-# CrewAI:  from piqrypt.bridges.crewai import AuditedAgent as Agent
-# AutoGen: from piqrypt.bridges.autogen import AuditedAssistant
-# MCP:     from piqrypt.bridges.mcp import AuditedMCPClient
+# CrewAI:  from bridges.crewai import AuditedAgent as Agent
+# AutoGen: from bridges.autogen import AuditedAssistant
+# MCP:     from bridges.mcp import AuditedMCPClient
 ```
 
 CLI:
 
 ```bash
-piqrypt identity create my_agent
-piqrypt stamp my_agent --payload '{"action":"trade","symbol":"AAPL"}'
-piqrypt verify my_agent
-# ✅ Chain integrity verified — 12 events · trust_score: 0.94 · TrustGate: ALLOW
+# Create identity (private key stored encrypted in ~/.piqrypt/agents/)
+piqrypt identity create --name my_agent --output identity.json
+
+# Sign an event (interactive passphrase prompt, or set PIQRYPT_PASSPHRASE + --non-interactive)
+piqrypt stamp identity.json --payload '{"action":"trade","symbol":"AAPL"}' --output event.json
+
+# Verify
+piqrypt verify event.json --identity identity.json
+# ✅ Signature valid
 ```
 ![TrustGate Console](docs/screenshots/trustgate-console.png)
 ---

@@ -43,26 +43,36 @@ pip install piqrypt
 
 ## 1. Create Agent Identity
 ```bash
-piqrypt identity create my-agent.json
+# Private key stored encrypted in ~/.piqrypt/agents/my_agent/
+# identity.json contains only public data
+piqrypt identity create --name my_agent --output identity.json
 ```
 
-**Output:**
+**Output (identity.json — public data only):**
 ```json
 {
-  "agent_id": "5Z8nY7KpL9mN3qR4sT6uV8wX",
-  "public_key": "base64:...",
-  "algorithm": "Ed25519",
-  "created_at": "2026-03-02T00:00:00Z"
+  "identity": {
+    "agent_id": "5Z8nY7KpL9mN3qR4sT6uV8wX",
+    "public_key": "base64:...",
+    "algorithm": "Ed25519",
+    "created_at": "2026-03-02T00:00:00Z"
+  },
+  "agent_id": "5Z8nY7KpL9mN3qR4sT6uV8wX"
 }
 ```
 
-⚠️ **Keep your private key secret.** Store with 0600 permissions. Never commit to git.
+⚠️ **Private key stored at:** `~/.piqrypt/agents/my_agent/private.key.enc` (encrypted).
+Never commit it. Never write the passphrase to a file.
 
 ---
 
 ## 2. Sign Your First Event
 ```bash
-piqrypt stamp my-agent.json --payload '{"action": "hello_world", "status": "active"}'
+# Interactive (passphrase prompt):
+piqrypt stamp identity.json --payload '{"action": "hello_world", "status": "active"}' --output event.json
+
+# Non-interactive (agent/CI — passphrase from env, never write it to a file):
+# PIQRYPT_PASSPHRASE=... piqrypt stamp identity.json --payload '...' --non-interactive --output event.json
 ```
 
 **Output:**
@@ -110,8 +120,14 @@ for i in range(5):
 
 ## 4. Verify Chain Integrity
 ```bash
-piqrypt verify audit.json
-# ✅ Chain integrity verified — 5 events, 0 forks, 0 replays
+# Verify a single event signature:
+piqrypt verify event.json --identity identity.json
+# ✅ Signature valid
+
+# Verify a full chain (requires an audit export from 'piqrypt export'):
+piqrypt export chain.json audit.json
+piqrypt audit audit.json
+# ✅ Chain integrity confirmed
 ```
 ```python
 from aiss.chain import verify_chain_linkage
@@ -258,12 +274,13 @@ npm install n8n-nodes-piqrypt
 ## 11. Key Rotation
 ```bash
 # Rotate identity keys (preserves chain continuity)
-piqrypt identity rotate my-agent.json
+# Requires old identity file (with private_key field — legacy format) or use API
+piqrypt identity rotate old-identity.json new-identity.json
 
 # View full history across rotation boundaries
-piqrypt history 
-piqrypt history  --chain    # identity chain only
-piqrypt history  --summary  # statistics
+piqrypt history <agent_id>
+piqrypt history <agent_id> --chain    # identity chain only
+piqrypt history <agent_id> --summary  # statistics
 ```
 
 ---

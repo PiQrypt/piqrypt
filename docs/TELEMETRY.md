@@ -28,7 +28,15 @@ Environment variable (an "off" value always wins over the configuration file):
 export PIQRYPT_TELEMETRY=0    # also accepted: false, no, off (any case)
 ```
 
-When telemetry is off, nothing is written to the local event log and nothing is sent. A random installation ID file (`~/.piqrypt/installation_id`) is still created on your machine; it is only transmitted while telemetry is on, and you can delete it. The only exception is the `piqrypt trial start` command: it sends this installation ID to the Trust Server to issue the trial, whatever the telemetry setting.
+When telemetry is off, nothing is written to the local event log and nothing is sent. A random installation ID file (`~/.piqrypt/installation_id`) is still created on your machine; it is only transmitted while telemetry is on, and you can delete it. The only exception is the `piqrypt trial start` command: it sends this installation ID to the Trust Server to issue the trial, whatever the telemetry setting. If `--ref <label>` is passed, that label is included in the request body for acquisition tracking; it must be `[a-z0-9_-]` and at most 32 characters, and must not contain personal data.
+
+### Label your own machines
+
+To keep your own development machines out of the usage totals without turning telemetry off, label them:
+
+```bash
+export PIQRYPT_TELEMETRY_CHANNEL=test    # also accepted: interactive, headless, ci
+```
 
 ---
 
@@ -41,7 +49,7 @@ Each event is one HTTPS POST with exactly this body:
   "installation_id": "3f2b8c1e-5a47-4d0e-9b61-0c7d2e8f4a19",
   "version": "1.10.0",
   "event": "identity_created",
-  "system": { "os": "Linux", "arch": "x86_64", "is_server": false }
+  "system": { "os": "Linux", "arch": "x86_64", "is_server": false, "channel": "interactive" }
 }
 ```
 
@@ -53,6 +61,7 @@ Each event is one HTTPS POST with exactly this body:
 | `system.os` | `Linux`, `Windows` or `Darwin`. |
 | `system.arch` | CPU architecture, for example `x86_64` or `ARM64`. |
 | `system.is_server` | `true` when standard output is not a terminal. |
+| `system.channel` | `test` when running under pytest, otherwise `ci` when a CI variable such as `CI` or `GITHUB_ACTIONS` is set, otherwise `headless` when standard output is not a terminal, otherwise `interactive`. `PIQRYPT_TELEMETRY_CHANNEL` overrides it. |
 
 ## What is not sent
 
@@ -66,7 +75,7 @@ While telemetry is on, each event is also appended to `~/.piqrypt/telemetry.log`
 
 ## What the server does with it
 
-The Trust Server (`/api/telemetry`) checks that the three required fields are present, uses the installation ID only for that check and does not store it, derives a country code from the IP address of the request with a local GeoIP database (the code is `XX` when GeoIP is unavailable), discards the IP address, and increments counters grouped by event name, version, operating system, architecture, server or desktop, and country. The application keeps no record per installation and stores no IP address. The hosting provider's own infrastructure logs are outside the application's control.
+The Trust Server (`/api/telemetry`) checks that the three required fields are present, uses the installation ID only for that check and does not store it, derives a country code from the IP address of the request with a local GeoIP database (the code is `XX` when GeoIP is unavailable), discards the IP address, and increments counters grouped by event name, version, operating system, architecture, channel and country. Event names, operating systems, architectures and versions it does not recognise are counted under a placeholder (`other`, `Other`, `unknown`) instead of being stored as sent, and bodies larger than 4 KB are refused. The application keeps no record per installation and stores no IP address. The hosting provider's own infrastructure logs are outside the application's control.
 
 ## How it is sent
 
