@@ -502,6 +502,15 @@ def cmd_audit(args):
     print("Loading chain...")
     chain_data = load_json(args.chain_file)
 
+    if isinstance(chain_data, list):
+        print(
+            "Error: audit expects a file produced by 'piqrypt export', not a bare list of events.\n"
+            "  Generate it first: piqrypt export chain.json audit.json\n"
+            "  Then verify:        piqrypt audit audit.json",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
     if chain_data.get('spec') == 'AISS-1.0-AUDIT':
         identity = chain_data['agent_identity']
         events   = chain_data['events']
