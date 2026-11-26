@@ -7,6 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.11.2] - 2026-11-26
+
+### Fixed
+
+- **`piqrypt audit` with a bare event list** now exits with a clear error message pointing to
+  `piqrypt export` instead of raising `AttributeError`.
+- **`piqrypt stamp` without a TTY** — when `--non-interactive` is passed or standard input is not
+  a terminal, the passphrase is read from `PIQRYPT_PASSPHRASE` instead of calling `getpass`.
+  Interactive behaviour is unchanged. The passphrase is never written to a file.
+
+### Added
+
+- **`piqrypt trial start --ref <label>`** — optional acquisition label (`[a-z0-9_-]`, max 32 chars,
+  no personal data) included in the trial request body. Documented in `docs/TELEMETRY.md`.
+
+### Documentation
+
+- Fixed Python API quick-start in `README.md`, `QUICK-START.md`, and `aiss/__init__.py`:
+  `export_identity` / `verify_chain` now appear with their mandatory `identity` argument.
+- Fixed CLI quick-start: corrected `piqrypt identity create`, `stamp`, `verify`, `audit`, and
+  `identity rotate` examples.
+- Updated stale test counts in conformance tables (v1.7.1 / 325 → v1.11.1 / 502).
+
+---
+
+## [Unreleased]
+
+### Added
+
+- **Telemetry channel.** Each telemetry event now carries `system.channel`, one of `interactive`,
+  `headless`, `ci` or `test`, detected from the environment: a pytest run, a CI variable such as
+  `CI` or `GITHUB_ACTIONS`, and whether standard output is a terminal. It lets the Trust Server
+  keep CI and test runs out of the usage totals. `system.is_server` is still sent.
+  `PIQRYPT_TELEMETRY_CHANNEL` overrides the detection (for example to label your own machines).
+  See `docs/TELEMETRY.md`.
+
+---
+
 ## [1.11.1] - 2026-11-04
 
 ### Added
