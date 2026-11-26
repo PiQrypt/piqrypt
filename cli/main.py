@@ -435,7 +435,23 @@ def cmd_stamp(args):
                 pass
         if is_encrypted(key_path):
             import getpass
-            passphrase = getpass.getpass("Passphrase : ")
+            import os as _os
+            _has_tty = sys.stdin.isatty()
+            _non_interactive = getattr(args, 'non_interactive', False)
+            passphrase = None
+            if _non_interactive or not _has_tty:
+                # Non-interactive path: read from env var only.
+                # Never write the passphrase to a file.
+                passphrase = _os.environ.get("PIQRYPT_PASSPHRASE")
+                if not passphrase:
+                    print(
+                        "Error: encrypted key detected. Pass --non-interactive and set "
+                        "PIQRYPT_PASSPHRASE, or run interactively.",
+                        file=sys.stderr,
+                    )
+                    sys.exit(1)
+            else:
+                passphrase = getpass.getpass("Passphrase : ")
             private_key = load_encrypted_key(key_path, passphrase)
         else:
             private_key = load_plaintext_key(key_path)
@@ -1139,6 +1155,11 @@ Examples:
     stamp_p.add_argument('--payload', '-p', help='Payload JSON string or file path')
     stamp_p.add_argument('--previous-hash', help='Previous event hash (for chaining)')
     stamp_p.add_argument('--output', '-o', help='Output file (default: stdout)')
+    stamp_p.add_argument(
+        '--non-interactive', action='store_true',
+        help='Read passphrase from PIQRYPT_PASSPHRASE env var instead of prompting. '
+             'Never write the passphrase to a file.',
+    )
 
     # ── verify ──
     verify_p = sub.add_parser('verify', help='Verify event signature')
