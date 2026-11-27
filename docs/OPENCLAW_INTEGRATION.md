@@ -201,7 +201,7 @@ results = agent.execute_task(task)
 agent.export_audit_trail("q4-sales-audit.json")
 
 # Verify (for human reviewer)
-# $ piqrypt verify q4-sales-audit.json
+# $ piqrypt audit q4-sales-audit.json
 ```
 
 ---

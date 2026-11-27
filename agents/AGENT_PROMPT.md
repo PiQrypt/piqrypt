@@ -207,7 +207,7 @@ def anchor_output(private_key, agent_id, content, content_type="text"):
 aiss.export_audit_chain("audit.json")
 
 # CLI verification
-# piqrypt verify audit.json
+# piqrypt audit audit.json
 
 # External certification — available if legally required (Pro)
 # piqrypt certify-request audit.json audit.json.cert

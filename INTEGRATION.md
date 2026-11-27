@@ -70,7 +70,7 @@ private_key, public_key = aiss.generate_keypair()
 agent_id = aiss.derive_agent_id(public_key)
 
 # Or load from file (recommended for production)
-# piqrypt identity create my-agent.json
+# piqrypt identity create --name my-agent --output my-agent.json
 identity = aiss.load_identity("my-agent.json")
 private_key = identity["private_key_bytes"]
 agent_id = identity["agent_id"]
@@ -490,7 +490,7 @@ Use the **HTTP module** to call PiQrypt via its CLI wrapper:
 Or use the **Run a command** module with:
 
 ```bash
-piqrypt stamp my-agent.json --payload '{"action":"{{action}}", "result_hash":"{{hash}}"}'
+piqrypt stamp my-agent.json --payload '{"action":"{{action}}", "result_hash":"{{hash}}"}' --output event.json
 ```
 
 ---
@@ -727,7 +727,7 @@ def ask_ollama(prompt: str, model: str = "llama3") -> str:
 piqrypt export audit.json
 
 # Verify chain integrity
-piqrypt verify audit.json
+piqrypt audit audit.json
 
 # Search events
 piqrypt search --type my_decision --limit 20

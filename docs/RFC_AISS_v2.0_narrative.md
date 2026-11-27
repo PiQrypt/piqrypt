@@ -1818,7 +1818,7 @@ event = stamp_event(
 )
 
 # Verify
-verify_chain([genesis, event])          # raises InvalidChainError on tamper
+verify_chain([genesis, event], identity) # raises InvalidChainError on tamper
 detect_replay_attacks([genesis, event]) # raises ReplayAttackError on duplicate nonce
 ```
 

@@ -277,8 +277,8 @@ archive = certify_agent(
 
 **CLI:**
 ```bash
-piqrypt certify planner_agent --output planner_audit.pqz
-piqrypt verify  planner_audit.pqz
+piqrypt archive --output planner_audit.pqz
+piqrypt import planner_audit.pqz  # verifies chain integrity on import
 # ✅ Chain integrity verified — 6 events, 0 anomalies, TSA timestamp valid
 ```
 

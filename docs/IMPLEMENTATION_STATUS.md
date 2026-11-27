@@ -258,10 +258,10 @@ PiQrypt is the reference implementation of the AISS (Agent Identity and Signatur
 pip install piqrypt
 ```
 ```bash
-piqrypt identity create <file>            # Generate keypair
-piqrypt identity rotate <file>            # Rotate keys
-piqrypt stamp <identity> --payload        # Sign event
-piqrypt verify <audit>                    # Verify chain
+piqrypt identity create --name <n> --output <file>  # Generate keypair
+piqrypt identity rotate <file>                       # Rotate keys
+piqrypt stamp <identity.json> --payload ...          # Sign event
+piqrypt audit <audit.json>                           # Verify chain
 piqrypt export <audit>                    # Export audit (JSON)
 piqrypt certify-request <audit> <cert>    # External cert request
 piqrypt certify-verify <cert>             # Verify CA certification

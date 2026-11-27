@@ -789,7 +789,7 @@ event = aiss.stamp_event(
 aiss.store_event(event)
 
 # Verify — raises InvalidChainError on any tampering
-aiss.verify_chain([event])
+aiss.verify_chain([event], identity)  # identity = aiss.load_identity(agent_id)
 ```
 
 Full protocol specification: [RFC AISS v2.0](https://github.com/piqrypt/aiss-spec)
