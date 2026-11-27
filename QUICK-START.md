@@ -248,23 +248,25 @@ with IdentitySession.open("my_agent") as session:
 ## 10. Use with AI Agents
 
 ### Claude Desktop (MCP)
-```bash
-npm install -g @piqrypt/mcp-server
-```
+
+> **Coming soon** — `@piqrypt/mcp-server` (npm) is not yet published.
+> Use the Python MCP bridge in the meantime: `pip install piqrypt[mcp]`.
+
 ```json
 {
   "mcpServers": {
     "piqrypt": {
-      "command": "piqrypt-mcp-server"
+      "command": "python",
+      "args": ["-m", "bridges.mcp.server"]
     }
   }
 }
 ```
 
 ### n8n Workflow
-```bash
-npm install n8n-nodes-piqrypt
-```
+
+> **Coming soon** — `n8n-nodes-piqrypt` is not yet published to npm.
+
 ```
 [Webhook] → [AI Decision] → [PiQrypt Stamp] → [Execute Action]
 ```

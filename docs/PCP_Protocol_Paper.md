@@ -765,8 +765,8 @@ PCP bridges are available for 9 agent frameworks:
 | Normative RFC test vectors | 71 | ✅ All passing |
 | Security tests | 61 | ✅ All passing |
 | Functional AISS | 193 | ✅ All passing |
-| Skipped (Pro-tier / infra) | 14 | ⚠️ Skipped (Pro licence required) |
-| **Total** | **502 + 14** | **502 passed (Linux / Python 3.13)** |
+| Skipped (Pro-tier / infra) | 17 | ⚠️ Skipped (Pro licence required) |
+| **Total** | **1 056 + 17** | **1 056 passed (Windows / Python 3.12.7)** |
 
 ### 16.4 Quick Start
 

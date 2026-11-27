@@ -779,7 +779,7 @@ piqrypt/
 ├── demos/
 │   ├── demo_piqrypt_live.py   # 19-agent legacy demo
 │   └── demo_families.py       # 9-agent family demo (Nexus/PixelFlow/AlphaCore)
-└── tests/                     # 502 passed, 14 skipped (Linux / Python 3.13)
+└── tests/                     # 1 056 passed, 17 skipped (Windows / Python 3.12.7)
 ```
 
 ### 15.3 Performance
@@ -870,7 +870,7 @@ By implementing the Proof of Continuity Protocol across four integrated layers �
 - ✅ External peer observation — no PiQrypt required on the observed side
 - ✅ Human oversight gate (TrustGate)
 - ✅ 9 framework bridges (LangChain, CrewAI, AutoGen, MCP, Ollama, ROS2, RPi, Session, OpenClaw)
-- ✅ 502 tests passing (Linux / Python 3.13)
+- ✅ 1 056 tests passing (Windows / Python 3.12.7)
 
 PiQrypt is the **reference implementation of the Proof of Continuity Protocol.**
 

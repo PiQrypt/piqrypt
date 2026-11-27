@@ -439,8 +439,10 @@ class AuditedCrew(Crew):
 
 Install the PiQrypt node:
 
+> **Coming soon** — `n8n-nodes-piqrypt` is not yet published to npm.
+
 ```bash
-npm install n8n-nodes-piqrypt
+# npm install n8n-nodes-piqrypt  # coming soon
 ```
 
 Add these nodes to your workflow **around every decision point**:

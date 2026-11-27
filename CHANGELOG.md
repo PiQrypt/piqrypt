@@ -28,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `export_identity` / `verify_chain` now appear with their mandatory `identity` argument.
 - Fixed CLI quick-start: corrected `piqrypt identity create`, `stamp`, `verify`, `audit`, and
   `identity rotate` examples.
-- Updated stale test counts in conformance tables (v1.7.1 / 325 → v1.11.1 / 502).
+- Updated stale test counts in conformance tables (v1.7.1 / 325 → v1.11.2 / 1 056, Windows / Python 3.12.7).
 
 ---
 
