@@ -1,202 +1,67 @@
-# PiQrypt — skill.md v1.2
+Name
+piqrypt
+Description
+Install PiQrypt, create a local signed identity, stamp one event and verify it offline.
+Version
+1.2
+PiQrypt skill
+Goal: in about one minute, give this agent a local cryptographic identity and a first signed event that anyone can verify offline.
+PiQrypt stamps observable actions and results. It does not inspect or prove anything about a model's internal state.
+Tested with piqrypt 1.11.2, Python 3.9 or newer.
+Before you start
+Ask your human for a clear yes before step 1. Tell them:
 
-**Version PiQrypt :** 1.11.2  
-**URL canonique :** https://piqrypt.com/skill.md  
-**Mise à jour :** 2026-11-27
+* this installs one Python package from PyPI and creates an encrypted key on this machine
+* the private key stays local and is never sent anywhere
+* they must choose a passphrase (8 characters or more) and set it themselves as the environment variable `PIQRYPT_PASSPHRASE` in the shell where these commands run. You must never ask them to paste it in chat, and you must never print it
+* install events are counted anonymously by default (opt-out, see Rules)
 
-> PiQrypt est une couche de confiance et de continuité pour les agents IA autonomes.
-> Elle fournit une identité cryptographique persistante, une chaîne mémoire signée et
-> inaltérable, un scoring de risque comportemental (VRS), et une supervision humaine
-> (TrustGate). Implémentation de référence du protocole PCP (Proof of Continuity Protocol).
+If they say no, or the variable is not set, stop here.
+Steps
+Run everything in an empty working folder, in the same shell session (the encrypted key is looked up from the same PiQrypt home folder that created it).
 
----
+1. Install, pinned to a version:
 
-## Utilisation depuis un agent IA
-
-### Prérequis
-
-```bash
-pip install piqrypt            # Python 3.9+
-piqrypt --version              # doit afficher 1.11.2
+```
+pip install piqrypt==1.11.2
 ```
 
-Dépôt : https://github.com/piqrypt/piqrypt  
-PyPI : https://pypi.org/project/piqrypt/  
-MCP : `npm install -g @piqrypt/mcp-server`
+2. Create a local identity (Ed25519, key encrypted with the passphrase):
 
----
-
-## Commandes CLI — référence v1.11.2
-
-### Identité
-
-```bash
-# Créer une identité d'agent (clé privée chiffrée dans ~/.piqrypt/agents/<name>/)
-piqrypt identity create --name <name> --output identity.json
-
-# Lister les agents enregistrés
-piqrypt identity list
+```
+PIQRYPT_AGENT_NAME=my_agent piqrypt identity create --non-interactive --output identity.json
 ```
 
-### Signer un événement
+`identity.json` holds the public identity only. The private key is stored encrypted under `~/.piqrypt/agents/my_agent/`.
 
-```bash
-# Interactif (prompt passphrase)
-piqrypt stamp identity.json --payload '{"action": "task", "status": "done"}' --output event.json
+3. Stamp one event. Use a harmless payload, never real data or secrets. The passphrase is read from the environment variable, never from the command line:
 
-# Non-interactif (agent/CI — passphrase via variable d'environnement, jamais écrite dans un fichier)
-# PIQRYPT_PASSPHRASE=... piqrypt stamp identity.json --payload '...' --non-interactive --output event.json
+```
+piqrypt stamp identity.json --payload '{"action": "first_event"}' --non-interactive --output first_event.json
 ```
 
-### Vérifier
+4. Verify the saved event, offline, using only the public identity:
 
-```bash
-# Vérifier la signature d'un événement
-piqrypt verify event.json --identity identity.json
-
-# Vérifier l'intégrité d'une chaîne exportée
-piqrypt audit chain.json
-
-# Importer une archive .pqz certifiée (vérifie la chaîne à l'import)
-piqrypt import archive.pqz
+```
+piqrypt verify first_event.json --identity identity.json
 ```
 
-### Exporter
+Expected output: `Signature valid`.
 
-```bash
-# Export plaine (Free)
-piqrypt export chain.json audit.json
+5. Tell your human, in two or three sentences, what happened: an identity now exists on this machine, one event is signed, and the signature verifies offline without any server. Give them the two files (`identity.json`, `first_event.json`): anyone can verify the event with them.
 
-# Export certifié (Pro)
-piqrypt export chain.json audit.pqz --certified --identity identity.json
-```
+Rules
 
-### Essai Pro
+* Run only the commands listed above. No `curl | sh`, no extra downloads, no other network calls, no global installs.
+* Never send, print or paste a private key, token or passphrase anywhere.
+* Do not start a trial, create accounts or contact any PiQrypt server on your own. Anything beyond the steps above needs a fresh yes from your human.
+* If a step fails, stop and tell your human what failed. Do not retry with workarounds.
+* Install telemetry is anonymous and can be disabled: run `piqrypt telemetry disable` or set `PIQRYPT_TELEMETRY=0` before step 1 (the notice is also printed by the CLI on first use).
 
-```bash
-# Démarrer l'essai de 29 jours
-# IMPORTANT : envoie l'installation_id au Trust Server indépendamment de PIQRYPT_TELEMETRY
-piqrypt trial start
+Links
 
-# Avec label d'acquisition (optionnel, [a-z0-9_-], 32 car. max, sans données personnelles)
-piqrypt trial start --ref <label>
-
-# Vérifier le statut
-piqrypt trial status
-```
-
-### Télémétrie
-
-```bash
-piqrypt telemetry disable     # désactiver
-piqrypt telemetry enable      # réactiver
-piqrypt telemetry status      # état actuel
-# ou : export PIQRYPT_TELEMETRY=0
-```
-
-**Note** : `PIQRYPT_TELEMETRY=0` coupe tous les événements d'usage, **sauf** `piqrypt trial start`
-(qui envoie l'installation_id pour émettre le JWT, quelle que soit la configuration télémétrie).
-Le label `--ref` est un marqueur de tracking d'acquisition : il est inclus dans la requête
-seulement si la télémétrie est activée. L'essai fonctionne sans lui.
-
----
-
-## API Python — référence v1.11.2
-
-```python
-import aiss
-
-# Générer une paire de clés et dériver l'identité
-from aiss.crypto import ed25519
-private_key, public_key = ed25519.generate_keypair()
-agent_id = aiss.derive_agent_id(public_key)
-
-# Événement genèse
-genesis = aiss.stamp_genesis_event(private_key, public_key, agent_id, {"init": True})
-
-# Événements suivants
-from aiss.chain import compute_event_hash
-previous_hash = compute_event_hash(genesis)
-event = aiss.stamp_event(private_key, agent_id, payload={"action": "task"}, previous_hash=previous_hash)
-
-# Vérifier une chaîne
-identity = aiss.load_identity(agent_id)   # retourne un dict
-ok = aiss.verify_chain([genesis, event], identity)
-
-# Scorer le risque comportemental
-from aiss.anomaly_monitor import compute_vrs
-vrs = compute_vrs(agent_id)
-# vrs["vrs"]   → float [0.0, 1.0]  (plus élevé = plus risqué)
-# vrs["state"] → "SAFE" | "WATCH" | "ALERT" | "CRITICAL"
-```
-
----
-
-## Endpoints réseau
-
-| Endpoint | Usage | Requiert télémétrie on ? |
-|----------|-------|--------------------------|
-| `POST https://trust-server-ucjb.onrender.com/api/trial/start` | Émettre le JWT d'essai | Non — toujours actif |
-| `POST https://trust-server-ucjb.onrender.com/api/telemetry` | Événements d'usage anonymes | Oui |
-
-**Cold start Render** : le Trust Server peut mettre 15–30 s à répondre après inactivité.
-Utiliser `timeout=60, retries=1` pour les appels à `/api/trial/start`.
-
----
-
-## Bridges (connecteurs frameworks)
-
-```bash
-pip install piqrypt[langchain]   # LangChain
-pip install piqrypt[crewai]      # CrewAI
-pip install piqrypt[mcp]         # MCP (Claude Desktop, etc.)
-pip install piqrypt[ollama]      # Ollama
-pip install piqrypt[all-bridges] # tous les bridges
-pip install piqrypt[post-quantum] # ML-DSA-65 (migration 1.9.2+)
-```
-
----
-
-## Tiers et limites
-
-| Tier | Agents | Événements/mois | TrustGate | Prix |
-|------|--------|-----------------|-----------|------|
-| Free | 3 | 10 000 | — | Gratuit |
-| Pro | 50 | 500 000 | Manuel | €390/an |
-| Startup | 50 | 1 000 000 | Manuel | €990/an |
-| Team | 150 | 5 000 000 | Manuel | Sur demande |
-| Business | 500 | 20 000 000 | Automatique | Sur demande |
-| Enterprise | Illimité | Illimité | Auto + SSO + HSM | Sur demande |
-
----
-
-## Conformité réglementaire
-
-- EU AI Act — Art. 12 (logs inviolables), Art. 14 (supervision humaine)
-- ANSSI 2024 — R25, R29, R30
-- NIST AI RMF 1.0 — GOVERN 1.2, MANAGE 2.2, MEASURE 2.5
-
-Dépôts e-Soleau INPI : DSO2026006483 (2026-02-19), DSO2026009143 (2026-03-12).
-
----
-
-## Ports locaux (stack dev)
-
-| Composant | Port | URL par défaut |
-|-----------|------|---------------|
-| Vigil (dashboard SOC) | 8421 | http://localhost:8421/?token=<token> |
-| TrustGate (gouvernance) | 8422 | http://localhost:8422/console?token=<token> |
-
----
-
-## Liens
-
-- Documentation : https://github.com/piqrypt/piqrypt/tree/main/docs
-- RFC AISS v2.0 : https://raw.githubusercontent.com/piqrypt/piqrypt/main/docs/RFC_AISS_v2.0.md
-- Whitepaper : https://raw.githubusercontent.com/piqrypt/piqrypt/main/docs/WHITEPAPER_v2.0.md
-- Issues : https://github.com/piqrypt/piqrypt/issues
-- Contact : piqrypt@gmail.com
-
----
-
-*PiQrypt est agnostique aux modèles de langage et aux fournisseurs d'inférence.*
+* Site: https://piqrypt.com
+* Machine-readable overview: https://piqrypt.com/llms.txt
+* Code and docs: https://github.com/piqrypt/piqrypt
+* Protocol spec: https://github.com/piqrypt/piqrypt/blob/main/docs/RFC_AISS_v2.0.md
+* Package: https://pypi.org/project/piqrypt/
