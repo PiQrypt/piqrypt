@@ -48,6 +48,18 @@ piqrypt verify first_event.json --identity identity.json
 
 Expected output: `Signature valid`.
 
+Windows PowerShell equivalent (steps 2–4): the shell does not support `VAR=value cmd` prefix syntax. Use `$env:` variables and pass the JSON payload through a variable to avoid quoting issues:
+
+```powershell
+$env:PIQRYPT_AGENT_NAME = "my_agent"
+$payload = '{"action": "first_event"}'
+piqrypt identity create --non-interactive --output identity.json
+piqrypt stamp identity.json --payload $payload --non-interactive --output first_event.json
+piqrypt verify first_event.json --identity identity.json
+```
+
+`PIQRYPT_PASSPHRASE` must already be set in the shell before running (`$env:PIQRYPT_PASSPHRASE = "..."` — never in chat). Run all commands in the same shell session so `PIQRYPT_HOME` is consistent.
+
 5. Tell your human, in two or three sentences, what happened: an identity now exists on this machine, one event is signed, and the signature verifies offline without any server. Give them the two files (`identity.json`, `first_event.json`): anyone can verify the event with them.
 
 Rules
