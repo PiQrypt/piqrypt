@@ -15,7 +15,8 @@ default and a notice is shown on the first run of the piqrypt command line.
 No agent IDs, event payloads or personal data are sent. Each event carries a
 random installation ID, the PiQrypt version, the event name and coarse system
 information (operating system, CPU architecture, whether stdout is a
-terminal). Details: docs/TELEMETRY.md
+terminal, and whether the process looks like a CI job or a test run).
+Details: docs/TELEMETRY.md
 
 Disable:
     piqrypt telemetry disable
@@ -27,6 +28,9 @@ Enable again:
 
 Status:
     piqrypt telemetry status
+
+Label your own machines (kept out of the usage totals, telemetry stays on):
+    export PIQRYPT_TELEMETRY_CHANNEL=test
 """
 
 import json
@@ -45,7 +49,7 @@ TELEMETRY_ENDPOINT = os.getenv(
 )
 
 # ── Version ──────────────────────────────────────────────────────────────────
-_VERSION = "1.11.1"
+_VERSION = "1.11.2"
 
 # ── System fingerprint (computed once at import) ─────────────────────────────
 _os_name   = platform.system()    # Linux / Windows / Darwin
@@ -59,6 +63,48 @@ _OFF_VALUES = ("0", "false", "no", "off")
 def _env_disables_telemetry() -> bool:
     """True when PIQRYPT_TELEMETRY is set to one of the usual 'off' values."""
     return os.getenv("PIQRYPT_TELEMETRY", "").strip().lower() in _OFF_VALUES
+
+
+# ── Channel ──────────────────────────────────────────────────────────────────
+# Tells real usage apart from automation, so CI runs and test suites do not
+# inflate the usage totals. It is computed when an event is sent, not at import,
+# so it is right however PiQrypt was imported.
+_CHANNELS = ("interactive", "headless", "ci", "test")
+
+# A value in any of these (other than an "off" spelling) means a CI runner.
+_CI_ENV_VARS = (
+    "CI", "GITHUB_ACTIONS", "GITLAB_CI", "CIRCLECI", "BUILDKITE", "TRAVIS",
+    "JENKINS_URL", "TF_BUILD", "TEAMCITY_VERSION", "BITBUCKET_BUILD_NUMBER",
+    "APPVEYOR", "DRONE",
+)
+
+
+def _env_flag(name: str) -> bool:
+    """True when the variable is set to something other than empty or an 'off' value."""
+    return os.getenv(name, "").strip().lower() not in ("",) + _OFF_VALUES
+
+
+def _running_under_test() -> bool:
+    """True inside a pytest run."""
+    return "PYTEST_CURRENT_TEST" in os.environ or "pytest" in sys.modules
+
+
+def _detect_channel() -> str:
+    """
+    One of "interactive", "headless", "ci" or "test". Precedence: test (pytest),
+    then ci, then headless (no terminal), then interactive.
+
+    PIQRYPT_TELEMETRY_CHANNEL (one of the four names) overrides the detection,
+    for example to label your own machines "test".
+    """
+    override = os.getenv("PIQRYPT_TELEMETRY_CHANNEL", "").strip().lower()
+    if override in _CHANNELS:
+        return override
+    if _running_under_test():
+        return "test"
+    if any(_env_flag(name) for name in _CI_ENV_VARS):
+        return "ci"
+    return "headless" if _is_server else "interactive"
 
 
 class Telemetry:
@@ -204,6 +250,7 @@ class Telemetry:
                     "os":        _os_name,
                     "arch":      _arch,
                     "is_server": _is_server,
+                    "channel":   _detect_channel(),
                 },
             }).encode()
             req = urllib.request.Request(

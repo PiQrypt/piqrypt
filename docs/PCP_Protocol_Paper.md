@@ -726,7 +726,7 @@ PCP occupies the same structural position in the AI agent stack that TLS occupie
 
 ## 16. Implementation Status
 
-PCP's reference implementation is **PiQrypt v1.11.1**.
+PCP's reference implementation is **PiQrypt v1.11.2**.
 
 ### 16.1 Protocol Coverage
 
@@ -765,8 +765,8 @@ PCP bridges are available for 9 agent frameworks:
 | Normative RFC test vectors | 71 | ✅ All passing |
 | Security tests | 61 | ✅ All passing |
 | Functional AISS | 193 | ✅ All passing |
-| Infrastructure-dependent | 17 | ⚠️ Known failures (external cert, live server, Pro-tier) |
-| **Total** | **325 + 17** | **325 passed** |
+| Skipped (Pro-tier / infra) | 17 | ⚠️ Skipped (Pro licence required) |
+| **Total** | **1 056 + 17** | **1 056 passed (Windows / Python 3.12.7)** |
 
 ### 16.4 Quick Start
 
@@ -789,7 +789,7 @@ event = aiss.stamp_event(
 aiss.store_event(event)
 
 # Verify — raises InvalidChainError on any tampering
-aiss.verify_chain([event])
+aiss.verify_chain([event], identity)  # identity = aiss.load_identity(agent_id)
 ```
 
 Full protocol specification: [RFC AISS v2.0](https://github.com/piqrypt/aiss-spec)

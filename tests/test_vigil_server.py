@@ -5,6 +5,7 @@
 Tests — vigil/vigil_server.py
 Serveur HTTP Vigil (port 8421)
 """
+
 import json
 import time
 import unittest
@@ -26,20 +27,22 @@ class TestVigilServerImport(unittest.TestCase):
         """vigil_server est importable"""
         try:
             import vigil_server
+
             self.assertIsNotNone(vigil_server)
         except ImportError:
             # Essai depuis le chemin complet
             sys.path.insert(0, str(ROOT / "vigil"))
             import vigil_server
+
             self.assertIsNotNone(vigil_server)
 
     def test_has_vigil_server_class(self):
         try:
             import vigil_server
+
             self.assertTrue(
-                hasattr(vigil_server, "VIGILServer") or
-                hasattr(vigil_server, "VIGILHandler"),
-                "vigil_server doit exposer VIGILServer ou VIGILHandler"
+                hasattr(vigil_server, "VIGILServer") or hasattr(vigil_server, "VIGILHandler"),
+                "vigil_server doit exposer VIGILServer ou VIGILHandler",
             )
         except ImportError:
             self.skipTest("vigil_server non trouvable")
@@ -50,13 +53,24 @@ class TestVigilServerLive(unittest.TestCase):
 
     TEST_PORT = 18421  # Port de test pour eviter les conflits
 
+    _LOCAL_TOKEN = "vigil_test_local_token_8421"
+
     @classmethod
     def setUpClass(cls):
+        import os
+
+        cls._orig_token = os.environ.get("VIGIL_TOKEN")
+        os.environ["VIGIL_TOKEN"] = cls._LOCAL_TOKEN
         try:
             import vigil_server
+
+            # _AUTH singleton is created at import time; patch its token so the
+            # already-cached instance accepts our test token regardless of import order.
+            if hasattr(vigil_server, "_AUTH"):
+                vigil_server._AUTH.token = cls._LOCAL_TOKEN
             cls.server = vigil_server.VIGILServer(host="127.0.0.1", port=cls.TEST_PORT)
             cls.server.start(blocking=False)
-            time.sleep(0.5)  # Laisser le serveur demarrer
+            time.sleep(0.5)
             cls.server_available = True
         except Exception:
             cls.server_available = False
@@ -64,6 +78,12 @@ class TestVigilServerLive(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        import os
+
+        if cls._orig_token is None:
+            os.environ.pop("VIGIL_TOKEN", None)
+        else:
+            os.environ["VIGIL_TOKEN"] = cls._orig_token
         if cls.server:
             try:
                 cls.server.stop()
@@ -71,11 +91,8 @@ class TestVigilServerLive(unittest.TestCase):
                 pass
 
     def _get(self, path: str) -> dict:
-        import os
         url = f"http://127.0.0.1:{self.TEST_PORT}{path}"
-        token = os.environ.get("VIGIL_TOKEN", "")
-        headers = {"Authorization": f"Bearer {token}"} if token else {}
-        req = urllib.request.Request(url, headers=headers)
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {self._LOCAL_TOKEN}"})
         with urllib.request.urlopen(req, timeout=3) as r:
             return json.loads(r.read())
 
@@ -115,11 +132,8 @@ class TestVigilServerLive(unittest.TestCase):
         """GET / retourne du HTML"""
         if not self.server_available:
             self.skipTest("Serveur non disponible")
-        import os
         url = f"http://127.0.0.1:{self.TEST_PORT}/"
-        token = os.environ.get("VIGIL_TOKEN", "")
-        headers = {"Authorization": f"Bearer {token}"} if token else {}
-        req = urllib.request.Request(url, headers=headers)
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {self._LOCAL_TOKEN}"})
         with urllib.request.urlopen(req, timeout=3) as r:
             content_type = r.headers.get("Content-Type", "")
             self.assertIn("html", content_type.lower())

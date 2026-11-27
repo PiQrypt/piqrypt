@@ -7,7 +7,7 @@
 
 """
 AISS (Agent Identity and Signature Standard)
-PiQrypt v1.11.1
+PiQrypt v1.11.2
 
 Standards referenced:
 - RFC 8785  (JSON Canonicalization Scheme) — MANDATORY
@@ -18,12 +18,14 @@ Standards referenced:
 - AISS-1.0 (Free), AISS-2.0 (Pro/OSS)
 
 Quick Start — Free:
-    >>> from aiss import generate_keypair, derive_agent_id, stamp_event
+    >>> from aiss import generate_keypair, derive_agent_id, stamp_event, export_identity, verify_chain
     >>> from aiss.memory import store_event
     >>> priv, pub = generate_keypair()
     >>> agent_id = derive_agent_id(pub)
     >>> event = stamp_event(priv, agent_id, {"action": "trade_executed"})
     >>> store_event(event)
+    >>> identity = export_identity(agent_id, pub)
+    >>> verify_chain([event], identity)  # True
 
 Quick Start — A2A:
     >>> from aiss.a2a import create_identity_proposal, perform_handshake
@@ -34,7 +36,7 @@ Quick Start — Archive (Pro):
     >>> create_archive(events, identity, "backup.pqz", passphrase="strong-pass")
 """
 
-__version__ = "1.11.1"
+__version__ = "1.11.2"
 
 # Core AISS-1
 from aiss.identity import (

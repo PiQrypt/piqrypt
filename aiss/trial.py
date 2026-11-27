@@ -12,6 +12,7 @@ Trial management for PiQrypt.
 Handles the 30-day Pro trial: requesting a token from the Trust Server,
 activating it locally, writing a marker file, and emitting reminder messages.
 """
+
 from __future__ import annotations
 
 import json
@@ -37,9 +38,11 @@ class TrialError(Exception):
 
 # ── Network seam ──────────────────────────────────────────────────────────────
 
+
 def _post_json(url: str, body: Dict[str, Any], timeout: float) -> tuple:
     """POST body as JSON; return (status_code, response_dict)."""
     import urllib.request
+
     data = json.dumps(body).encode()
     req = urllib.request.Request(
         url,
@@ -66,8 +69,10 @@ def _post_json(url: str, body: Dict[str, Any], timeout: float) -> tuple:
 
 # ── Marker helpers ────────────────────────────────────────────────────────────
 
+
 def _marker_path() -> Path:
     from aiss import license as _lic
+
     return _lic._CONFIG_DIR / "trial.json"
 
 
@@ -83,6 +88,7 @@ def _read_marker() -> Optional[Dict[str, Any]]:
 
 def _write_marker(data: Dict[str, Any]) -> None:
     from aiss import license as _lic
+
     _lic._CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     path = _marker_path()
     fd, tmp = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
@@ -100,13 +106,37 @@ def _write_marker(data: Dict[str, Any]) -> None:
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
-def start_trial(timeout: float = 60.0) -> Dict[str, Any]:
+import re as _re
+
+_REF_RE = _re.compile(r"^[a-z0-9_-]{1,32}$")
+
+
+def _validate_ref(ref: Optional[str]) -> Optional[str]:
+    """Return the ref unchanged if valid, or raise TrialError."""
+    if ref is None:
+        return None
+    if not _REF_RE.match(ref):
+        raise TrialError(
+            "invalid_ref",
+            "--ref must be 1-32 characters: lowercase letters, digits, hyphens, underscores.",
+        )
+    return ref
+
+
+def start_trial(timeout: float = 60.0, ref: Optional[str] = None) -> Dict[str, Any]:
     """
     Request a 30-day Pro trial token from the Trust Server and activate it.
+
+    Args:
+        timeout: HTTP request timeout in seconds.
+        ref:     Optional acquisition label ([a-z0-9_-], max 32 chars).
+                 Stored server-side for channel tracking; never personal data.
 
     Returns a dict with license_id, expires_at, trial_days, days_left.
     Raises TrialError on any failure.
     """
+    ref = _validate_ref(ref)
+
     import aiss
     from aiss import license as _lic
 
@@ -123,9 +153,7 @@ def start_trial(timeout: float = 60.0) -> Dict[str, Any]:
     if info["tier"] != "free" and not info.get("trial"):
         raise TrialError(
             "license_active",
-            "A license is already active (tier "
-            + info["tier"].upper()
-            + "). No trial is needed.",
+            "A license is already active (tier " + info["tier"].upper() + "). No trial is needed.",
         )
 
     # Step 3: refuse locally if a marker is present and expired
@@ -133,15 +161,19 @@ def start_trial(timeout: float = 60.0) -> Dict[str, Any]:
     if marker and time.time() >= marker.get("expires_at", 0):
         raise TrialError(
             "already_used",
-            "A trial was already used on this installation. Pro is EUR 390/year: "
-            + PRICING_URL,
+            "A trial was already used on this installation. Pro is EUR 390/year: " + PRICING_URL,
         )
 
     # Step 4: network request
     from aiss.telemetry import _telemetry
+
     iid = _telemetry.installation_id
     endpoint = os.environ.get("PIQRYPT_TRIAL_ENDPOINT", DEFAULT_ENDPOINT)
-    body = {"installation_id": iid, "client_version": aiss.__version__}
+    body: Dict[str, Any] = {"installation_id": iid, "client_version": aiss.__version__}
+    # ref is an acquisition-tracking label: respect the user's telemetry opt-out.
+    # The trial request itself always goes through; only the label is suppressed.
+    if ref is not None and _telemetry.enabled:
+        body["ref"] = ref
     try:
         status, data = _post_json(endpoint, body, timeout)
     except Exception as exc:
@@ -155,8 +187,7 @@ def start_trial(timeout: float = 60.0) -> Dict[str, Any]:
     if status == 409:
         raise TrialError(
             "already_used",
-            "A trial was already used on this installation. Pro is EUR 390/year: "
-            + PRICING_URL,
+            "A trial was already used on this installation. Pro is EUR 390/year: " + PRICING_URL,
         )
     if status == 429:
         raise TrialError("capacity", "Trial issuance is busy right now. Try again later.")
@@ -190,12 +221,14 @@ def start_trial(timeout: float = 60.0) -> Dict[str, Any]:
     prev_notified: List[str] = []
     if marker and marker.get("license_id") == license_id:
         prev_notified = marker.get("notified", [])
-    _write_marker({
-        "license_id": license_id,
-        "started_at": issued_at,
-        "expires_at": expires_at,
-        "notified": prev_notified,
-    })
+    _write_marker(
+        {
+            "license_id": license_id,
+            "started_at": issued_at,
+            "expires_at": expires_at,
+            "notified": prev_notified,
+        }
+    )
 
     fresh_info = _lic.get_license().info()
     days_left = fresh_info.get("days_left")
@@ -215,14 +248,14 @@ def trial_status() -> Dict[str, Any]:
     marker = _read_marker()
     now = time.time()
 
-    paid_license = (info["tier"] != "free" and not info.get("trial"))
+    paid_license = info["tier"] != "free" and not info.get("trial")
 
     exp_iso: Optional[str] = None
     if marker:
         try:
-            exp_iso = datetime.fromtimestamp(
-                marker["expires_at"], tz=timezone.utc
-            ).strftime("%Y-%m-%d")
+            exp_iso = datetime.fromtimestamp(marker["expires_at"], tz=timezone.utc).strftime(
+                "%Y-%m-%d"
+            )
         except Exception:
             pass
     elif info.get("expires_at"):
@@ -280,12 +313,7 @@ def pending_notice() -> Optional[str]:
                 new_keys = ["j1", "j7"]
         elif status == "trial" and days_left is not None and days_left <= 7:
             if "j7" not in notified:
-                msg = (
-                    "PiQrypt trial: "
-                    + str(days_left)
-                    + " days left. Keep Pro: "
-                    + PRICING_URL
-                )
+                msg = "PiQrypt trial: " + str(days_left) + " days left. Keep Pro: " + PRICING_URL
                 new_keys = ["j7"]
         elif status == "grace" and info.get("trial") and "grace" not in notified:
             msg = (

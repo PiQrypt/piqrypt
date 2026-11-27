@@ -266,10 +266,10 @@ aiss.export_audit_chain("audit-q1-2026.json")
 **CLI:**
 
 ```bash
-piqrypt identity create my-agent.json
-piqrypt stamp my-agent.json --payload '{"action": "test"}'
+piqrypt identity create --name my-agent --output my-agent.json
+piqrypt stamp my-agent.json --payload '{"action": "test"}' --output event.json
 piqrypt export audit.json --certified
-piqrypt verify audit.json
+piqrypt audit audit.json
 ```
 
 **Full docs:** [Quick Start Guide](QUICK-START.md)
@@ -279,7 +279,7 @@ piqrypt verify audit.json
 
 **Built with ❤️ for autonomous systems**
 
-*PiQrypt v1.11.1 — Cryptographic Proof for AI Agents*
+*PiQrypt v1.11.2 — Cryptographic Proof for AI Agents*
 
 ---
 

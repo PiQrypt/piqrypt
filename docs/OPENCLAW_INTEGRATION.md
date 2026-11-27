@@ -1,6 +1,6 @@
 # OpenClaw Integration Guide
 
-**Version:** 1.11.1
+**Version:** 1.11.2
 **Date:** 2026-11-04
 **Status:** Current
 
@@ -201,7 +201,7 @@ results = agent.execute_task(task)
 agent.export_audit_trail("q4-sales-audit.json")
 
 # Verify (for human reviewer)
-# $ piqrypt verify q4-sales-audit.json
+# $ piqrypt audit q4-sales-audit.json
 ```
 
 ---
@@ -367,8 +367,8 @@ response = accept_handshake(
 
 ```bash
 piqrypt status
-piqrypt identity deactivate old-agent.json
-# Or upgrade to Pro (50 agents)
+piqrypt identity list
+# Delete an agent directory in ~/.piqrypt/agents/ to free a slot, or upgrade to Pro (50 agents)
 ```
 
 ### Audit Trail Too Large

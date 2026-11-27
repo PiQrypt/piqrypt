@@ -70,7 +70,7 @@ private_key, public_key = aiss.generate_keypair()
 agent_id = aiss.derive_agent_id(public_key)
 
 # Or load from file (recommended for production)
-# piqrypt identity create my-agent.json
+# piqrypt identity create --name my-agent --output my-agent.json
 identity = aiss.load_identity("my-agent.json")
 private_key = identity["private_key_bytes"]
 agent_id = identity["agent_id"]
@@ -439,8 +439,10 @@ class AuditedCrew(Crew):
 
 Install the PiQrypt node:
 
+> **Coming soon** — `n8n-nodes-piqrypt` is not yet published to npm.
+
 ```bash
-npm install n8n-nodes-piqrypt
+# npm install n8n-nodes-piqrypt  # coming soon
 ```
 
 Add these nodes to your workflow **around every decision point**:
@@ -490,7 +492,7 @@ Use the **HTTP module** to call PiQrypt via its CLI wrapper:
 Or use the **Run a command** module with:
 
 ```bash
-piqrypt stamp my-agent.json --payload '{"action":"{{action}}", "result_hash":"{{hash}}"}'
+piqrypt stamp my-agent.json --payload '{"action":"{{action}}", "result_hash":"{{hash}}"}' --output event.json
 ```
 
 ---
@@ -727,7 +729,7 @@ def ask_ollama(prompt: str, model: str = "llama3") -> str:
 piqrypt export audit.json
 
 # Verify chain integrity
-piqrypt verify audit.json
+piqrypt audit audit.json
 
 # Search events
 piqrypt search --type my_decision --limit 20
@@ -765,7 +767,7 @@ Upgrade path is seamless — same API, same patterns, stronger crypto.
 
 ---
 
-*PiQrypt v1.11.1 — AISS v2.0 Reference Implementation*
+*PiQrypt v1.11.2 — AISS v2.0 Reference Implementation*
 
 ---
 

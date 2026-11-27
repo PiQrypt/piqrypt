@@ -435,7 +435,23 @@ def cmd_stamp(args):
                 pass
         if is_encrypted(key_path):
             import getpass
-            passphrase = getpass.getpass("Passphrase : ")
+            import os as _os
+            _has_tty = sys.stdin.isatty()
+            _non_interactive = getattr(args, 'non_interactive', False)
+            passphrase = None
+            if _non_interactive or not _has_tty:
+                # Non-interactive path: read from env var only.
+                # Never write the passphrase to a file.
+                passphrase = _os.environ.get("PIQRYPT_PASSPHRASE")
+                if not passphrase:
+                    print(
+                        "Error: encrypted key detected. Pass --non-interactive and set "
+                        "PIQRYPT_PASSPHRASE, or run interactively.",
+                        file=sys.stderr,
+                    )
+                    sys.exit(1)
+            else:
+                passphrase = getpass.getpass("Passphrase : ")
             private_key = load_encrypted_key(key_path, passphrase)
         else:
             private_key = load_plaintext_key(key_path)
@@ -501,6 +517,15 @@ def cmd_verify(args):
 def cmd_audit(args):
     print("Loading chain...")
     chain_data = load_json(args.chain_file)
+
+    if isinstance(chain_data, list):
+        print(
+            "Error: audit expects a file produced by 'piqrypt export', not a bare list of events.\n"
+            "  Generate it first: piqrypt export chain.json audit.json\n"
+            "  Then verify:        piqrypt audit audit.json",
+            file=sys.stderr,
+        )
+        sys.exit(1)
 
     if chain_data.get('spec') == 'AISS-1.0-AUDIT':
         identity = chain_data['agent_identity']
@@ -928,7 +953,8 @@ def cmd_trial_start(args):
     print("Starting your Pro trial. This request sends your anonymous installation ID "
           "(a random UUID) to the PiQrypt server to issue the trial.")
     try:
-        result = _trial.start_trial()
+        ref = getattr(args, 'ref', None) or None
+        result = _trial.start_trial(ref=ref)
         from datetime import datetime, timezone
         expires_dt = datetime.fromtimestamp(result["expires_at"], tz=timezone.utc)
         date_str = expires_dt.strftime("%Y-%m-%d")
@@ -1130,6 +1156,11 @@ Examples:
     stamp_p.add_argument('--payload', '-p', help='Payload JSON string or file path')
     stamp_p.add_argument('--previous-hash', help='Previous event hash (for chaining)')
     stamp_p.add_argument('--output', '-o', help='Output file (default: stdout)')
+    stamp_p.add_argument(
+        '--non-interactive', action='store_true',
+        help='Read passphrase from PIQRYPT_PASSPHRASE env var instead of prompting. '
+             'Never write the passphrase to a file.',
+    )
 
     # ── verify ──
     verify_p = sub.add_parser('verify', help='Verify event signature')
@@ -1222,7 +1253,11 @@ Examples:
     # ── trial ──
     trial_p = sub.add_parser('trial', help='30-day Pro trial management')
     trial_s = trial_p.add_subparsers(dest='trial_command')
-    trial_s.add_parser('start',  help='Start the 30-day Pro trial')
+    trial_start_p = trial_s.add_parser('start',  help='Start the 30-day Pro trial')
+    trial_start_p.add_argument(
+        '--ref', metavar='LABEL',
+        help='Acquisition label ([a-z0-9_-], max 32 chars, no personal data).',
+    )
     trial_s.add_parser('status', help='Show trial status')
 
     # ── telemetry ──

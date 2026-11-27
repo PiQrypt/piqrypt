@@ -343,7 +343,7 @@ type LogEntry = {
 ---
 
 **Last Updated:** 2026-03-12
-**Version:** 1.11.1
+**Version:** 1.11.2
 
 ---
 

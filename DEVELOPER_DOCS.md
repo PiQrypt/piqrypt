@@ -174,7 +174,7 @@ aiss.store_event(event2)
 
 # 5. Verify the chain
 chain = [genesis, event1, event2]
-aiss.verify_chain(chain, public_key)  # raises on failure
+aiss.verify_chain(chain, identity)  # raises on failure
 print("Chain valid ✓")
 
 # 6. Export audit trail
@@ -240,7 +240,7 @@ with IdentitySession.from_env() as session:
 piqrypt identity secure my_agent
 
 # Create a new agent with encrypted key from the start
-piqrypt identity create my_agent --encrypt
+piqrypt identity create --name my_agent --output my_agent.json --encrypt
 ```
 
 Encrypted keys use `scrypt(N=2¹⁷) + AES-256-GCM` — approximately 400ms per decryption attempt on modern hardware, making brute-force impractical.
@@ -394,7 +394,7 @@ TSA tokens create externally verifiable timestamps. A `FORK_AFTER_FINALIZATION` 
 
 ```python
 # Raises InvalidChainError, InvalidSignatureError, or ReplayAttackDetected on failure
-aiss.verify_chain(events, public_key)
+aiss.verify_chain(events, identity)  # identity = aiss.load_identity(agent_id)
 print("Chain valid ✓")
 ```
 
@@ -1139,8 +1139,8 @@ piqrypt export my_agent --format certified --output my_agent.pqz
 ### 13.3 Verify an export
 
 ```bash
-piqrypt verify audit.json             # verifies chain + all signatures
-piqrypt verify my_agent.pqz           # verifies .pqz archive
+piqrypt audit audit.json              # verifies chain + all signatures
+piqrypt import my_agent.pqz           # imports .pqz archive (chain verified on import)
 piqrypt session-verify session_audit.json  # verifies cross-framework consistency
 ```
 
@@ -1193,9 +1193,9 @@ identity = generate_aiss2_identity(agent_name="my_pq_agent", passphrase="...")
 ### 14.3 Stamp with post-quantum signature + TSA
 
 ```python
-from aiss.stamp_aiss2 import stamp_event_aiss2
+from aiss.stamp_aiss2 import stamp_event_aiss2_hybrid
 
-event = stamp_event_aiss2(
+event = stamp_event_aiss2_hybrid(
     ed25519_private_key=identity["aiss1"]["private_key"],
     dilithium_private_key=identity["aiss2"]["private_key"],
     agent_id=identity["agent_id"],
@@ -1250,14 +1250,15 @@ except ProfileMismatchError as e:
 
 ```bash
 # Identity
-piqrypt identity create <name>               # create new agent identity
-piqrypt identity create <name> --encrypt     # create with encrypted key
+piqrypt identity create --name <name> --output <name>.json  # create new agent identity
+piqrypt identity create --name <name> --output <name>.json --encrypt  # with encrypted key
 piqrypt identity secure <name>               # encrypt existing plaintext key
 piqrypt identity list                        # list all agents
 piqrypt identity info <name>                 # agent details
 
 # Chain
-piqrypt verify <file>                        # verify audit chain
+piqrypt verify <event.json> --identity <identity.json>  # verify event signature
+piqrypt audit <chain.json>                   # verify exported audit chain
 piqrypt verify-public <cert_hash>            # verify against public registry
 
 # Memory
@@ -1410,9 +1411,9 @@ pip install piqrypt
 The agent directory does not exist. Create it:
 
 ```bash
-piqrypt identity create X
+piqrypt identity create --name X --output X.json
 # or
-piqrypt identity create X --encrypt   # Pro tier
+piqrypt identity create --name X --output X.json --encrypt   # Pro tier
 ```
 
 ### InvalidPassphraseError

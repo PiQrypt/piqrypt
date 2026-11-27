@@ -286,7 +286,7 @@ PiQrypt Core provides the operational continuity mechanisms built on top of AISS
 ### 4.1 Hash Chain Verification
 
 ```python
-aiss.verify_chain([event_0, event_1, event_2, ...])
+aiss.verify_chain([event_0, event_1, event_2, ...], identity)
 # Raises InvalidChainError on any modification
 ```
 
@@ -733,14 +733,14 @@ event = aiss.stamp_event(
 aiss.store_event(event)
 
 # Verify chain integrity — raises InvalidChainError on any tampering
-aiss.verify_chain([event])
+aiss.verify_chain([event], identity)  # identity = aiss.load_identity(agent_id)
 ```
 
 ```bash
 # CLI
-piqrypt identity create my_agent
-piqrypt stamp my_agent --payload '{"action": "trade", "symbol": "AAPL"}'
-piqrypt verify my_agent
+piqrypt identity create --name my_agent --output my_agent.json
+piqrypt stamp my_agent.json --payload '{"action": "trade", "symbol": "AAPL"}' --output event.json
+piqrypt verify event.json --identity my_agent.json
 # ✅ Chain integrity verified — 1 event, 0 anomalies
 ```
 
@@ -779,7 +779,7 @@ piqrypt/
 ├── demos/
 │   ├── demo_piqrypt_live.py   # 19-agent legacy demo
 │   └── demo_families.py       # 9-agent family demo (Nexus/PixelFlow/AlphaCore)
-└── tests/                     # 325 passed, 17 known infrastructure failures
+└── tests/                     # 1 056 passed, 17 skipped (Windows / Python 3.12.7)
 ```
 
 ### 15.3 Performance
@@ -870,7 +870,7 @@ By implementing the Proof of Continuity Protocol across four integrated layers �
 - ✅ External peer observation — no PiQrypt required on the observed side
 - ✅ Human oversight gate (TrustGate)
 - ✅ 9 framework bridges (LangChain, CrewAI, AutoGen, MCP, Ollama, ROS2, RPi, Session, OpenClaw)
-- ✅ 325 tests passing
+- ✅ 1 056 tests passing (Windows / Python 3.12.7)
 
 PiQrypt is the **reference implementation of the Proof of Continuity Protocol.**
 

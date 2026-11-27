@@ -1,6 +1,6 @@
-# PiQrypt v1.11.1 — AISS RFC v2.0 Implementation Status
+# PiQrypt v1.11.2 — AISS RFC v2.0 Implementation Status
 
-**Version:** 1.11.1  
+**Version:** 1.11.2  
 **Date:** 2026-11-04
 **AISS RFC:** v2.0  
 **Status:** Production Ready (Level 2)
@@ -258,10 +258,10 @@ PiQrypt is the reference implementation of the AISS (Agent Identity and Signatur
 pip install piqrypt
 ```
 ```bash
-piqrypt identity create <file>            # Generate keypair
-piqrypt identity rotate <file>            # Rotate keys
-piqrypt stamp <identity> --payload        # Sign event
-piqrypt verify <audit>                    # Verify chain
+piqrypt identity create --name <n> --output <file>  # Generate keypair
+piqrypt identity rotate <file>                       # Rotate keys
+piqrypt stamp <identity.json> --payload ...          # Sign event
+piqrypt audit <audit.json>                           # Verify chain
 piqrypt export <audit>                    # Export audit (JSON)
 piqrypt certify-request <audit> <cert>    # External cert request
 piqrypt certify-verify <cert>             # Verify CA certification
@@ -307,7 +307,7 @@ piqrypt status
 
 ---
 
-*PiQrypt v1.11.1 — Reference Implementation of AISS v2.0*  
+*PiQrypt v1.11.2 — Reference Implementation of AISS v2.0*  
 *https://github.com/piqrypt/piqrypt*
 
 ---

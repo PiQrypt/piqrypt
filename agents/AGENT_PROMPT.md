@@ -207,7 +207,7 @@ def anchor_output(private_key, agent_id, content, content_type="text"):
 aiss.export_audit_chain("audit.json")
 
 # CLI verification
-# piqrypt verify audit.json
+# piqrypt audit audit.json
 
 # External certification — available if legally required (Pro)
 # piqrypt certify-request audit.json audit.json.cert
@@ -362,4 +362,4 @@ PiQrypt can coexist with all of them.
 ---
 
 *AISS v1.1 — Agent Identity & Signature Standard*
-*PiQrypt v1.11.1 — Reference Implementation*
+*PiQrypt v1.11.2 — Reference Implementation*
