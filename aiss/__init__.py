@@ -165,6 +165,9 @@ from aiss.authority import (
     AuthorityChainBrokenError,
 )
 
+# Replay Attack Detection
+from aiss.replay import detect_replay_attacks
+
 # Canonical History Rule (RFC §6) — extended in v1.2.0
 from aiss.fork import (
     ForkDetector,

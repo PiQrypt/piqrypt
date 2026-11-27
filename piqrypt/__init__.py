@@ -17,6 +17,7 @@ try:
         generate_keypair, derive_agent_id,
         stamp_event, stamp_genesis_event,
         verify_signature, verify_event, export_identity,
+        store_event, verify_chain, export_audit_chain,
     )
     from aiss.license import (  # noqa: F401
         get_tier, get_license_info, activate_license, is_pro,
@@ -24,10 +25,24 @@ try:
 except ImportError:
     pass
 
+
+def load_identity(path_or_name):
+    """Load an agent identity from a JSON file path or by agent name."""
+    import json
+    from pathlib import Path
+    p = Path(str(path_or_name))
+    if p.suffix == ".json" and p.exists():
+        return json.loads(p.read_text(encoding="utf-8"))
+    from aiss.identity import load_agent_identity
+    return load_agent_identity(str(path_or_name))
+
+
 __all__ = [
     "__version__",
     "generate_keypair", "derive_agent_id",
     "stamp_event", "stamp_genesis_event",
     "verify_signature", "verify_event", "export_identity",
+    "store_event", "verify_chain", "export_audit_chain",
+    "load_identity",
     "get_tier", "get_license_info", "activate_license", "is_pro",
 ]

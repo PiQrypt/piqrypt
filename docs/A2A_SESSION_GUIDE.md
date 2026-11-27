@@ -256,14 +256,17 @@ session.end()
 
 **Single agent chain (Free+):**
 ```python
-from aiss.exports import export_chain_json
+# export_chain_json n'existe pas — utiliser aiss.export_audit_chain()
+import aiss
 
-chain = export_chain_json(agent_id=planner_id)
-# → list of all events, each with signature, previous_hash, payload
+audit = aiss.export_audit_chain(planner_id)
+# → dict avec events, signatures, previous_hash, etc.
 ```
 
 **Certified .pqz archive (Pro+):**
 ```python
+# Pseudo-code — API certify_agent planifiée
+# API actuelle : aiss.create_archive() / aiss.validate_and_certify()
 from aiss.certification import certify_agent
 
 archive = certify_agent(

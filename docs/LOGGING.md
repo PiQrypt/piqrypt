@@ -16,6 +16,10 @@ PiQrypt provides structured, privacy-conscious logging designed for production s
 
 ## Quick Start
 
+> **Note** — `configure_logging()` est une API de configuration planifiée (non encore implémentée).
+> Pour accéder au logger actuel, utilisez `aiss.get_logger()`. Les blocs ci-dessous sont des
+> exemples conceptuels illustrant l'interface prévue.
+
 ### Basic Usage
 
 ```python

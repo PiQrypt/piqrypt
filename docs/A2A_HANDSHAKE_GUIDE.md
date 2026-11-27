@@ -6,6 +6,12 @@
 
 ---
 
+> **Note** — Ce document décrit l'API A2A haute-abstraction planifiée (`initiate_handshake`,
+> `accept_handshake`, `handshake_to_event`). Ces fonctions ne sont **pas encore implémentées**.
+> L'API bas-niveau actuelle utilise `aiss.build_cosigned_handshake_event()`.
+> Les blocs de code ci-dessous sont des **pseudo-codes** illustrant l'interface prévue.
+
+---
 
 **Enable autonomous agents to discover and collaborate with cryptographic proof.**
 

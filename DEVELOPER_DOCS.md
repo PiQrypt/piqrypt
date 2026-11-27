@@ -1218,11 +1218,14 @@ If the TSA server is unreachable, AISS-2 implementations must:
 3. Retry anchoring within 24 hours
 4. Raise a `tsa_failure` Vigil alert if anchoring cannot be completed
 
+<!-- Pseudo-code : aiss.tsa n'existe pas. Utiliser aiss.stamp_event_with_tsa() de aiss.rfc3161. -->
 ```python
-from aiss.tsa import stamp_with_tsa, TSAUnavailableError
+# Pseudo-code — API de haut niveau prévue
+# API actuelle : from aiss.rfc3161 import stamp_event_with_tsa, TSAUnavailableError
+from aiss.rfc3161 import stamp_event_with_tsa, TSAUnavailableError
 
 try:
-    event = stamp_with_tsa(event)
+    event = stamp_event_with_tsa(event)
 except TSAUnavailableError:
     event["payload"]["tsa_status"] = "pending"
     tsa_retry_queue.append(event)
@@ -1233,13 +1236,15 @@ except TSAUnavailableError:
 
 Receiving implementations **MUST** reject events claiming `version: "AISS-2.0"` without the required fields:
 
+<!-- Pseudo-code : aiss.verify_aiss2 n'existe pas. Utiliser aiss.verify_aiss2_hybrid() -->
 ```python
-from aiss.verify_aiss2 import verify_aiss2_conformance
+# Pseudo-code — vérification AISS-2 conformance
+# API actuelle : aiss.verify_aiss2_hybrid(event, identity)
+from aiss import verify_aiss2_hybrid
 
 try:
-    verify_aiss2_conformance(event)
-except ProfileMismatchError as e:
-    # "AISS-2.0 event missing ML-DSA-65 signature"
+    verify_aiss2_hybrid(event, identity)
+except Exception as e:
     # Event rejected — not silently downgraded to AISS-1
     raise
 ```

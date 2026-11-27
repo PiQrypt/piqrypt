@@ -121,6 +121,9 @@ os.chmod(identity_path, 0o600)  # Read/write for owner only
 
 ### Agent-to-Agent Handshake (Coming Soon)
 
+> **Pseudo-code** — `initiate_handshake` n'est pas encore implémenté. L'API A2A actuelle utilise
+> `aiss.build_cosigned_handshake_event()`. Voir `docs/A2A_HANDSHAKE_GUIDE.md`.
+
 ```python
 # Agent A discovers Agent B
 from aiss.a2a import initiate_handshake
