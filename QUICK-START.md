@@ -248,16 +248,14 @@ with IdentitySession.open("my_agent") as session:
 ## 10. Use with AI Agents
 
 ### Claude Desktop (MCP)
-
-> **Coming soon** — `@piqrypt/mcp-server` (npm) is not yet published.
-> Use the Python MCP bridge in the meantime: `pip install piqrypt[mcp]`.
-
+```bash
+npm install -g @piqrypt/mcp-server
+```
 ```json
 {
   "mcpServers": {
     "piqrypt": {
-      "command": "python",
-      "args": ["-m", "bridges.mcp.server"]
+      "command": "piqrypt-mcp-server"
     }
   }
 }

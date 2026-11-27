@@ -13,7 +13,7 @@
 [![e-Soleau](https://img.shields.io/badge/e--Soleau-DSO2026006483-7c3aed?style=flat-square)](https://www.inpi.fr)
 [![AISS](https://img.shields.io/badge/AISS-v2.0-green)](https://aiss-standard.org)
 
-**1 056 tests · 9 framework bridges · 4-layer stack**
+**1,000+ tests · 9 framework bridges · 4-layer stack**
 
 [Website](https://piqrypt.com) · [Quick Start](QUICK-START.md) · [PyPI](https://pypi.org/project/piqrypt/) · [Protocol](docs/RFC_AISS_v2.0.md)
 
