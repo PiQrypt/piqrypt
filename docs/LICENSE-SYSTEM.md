@@ -1,6 +1,6 @@
 # PiQrypt License System
 
-**Version:** 1.11.1
+**Version:** 1.11.2
 **Last Updated:** 2026-10-26
 
 ---

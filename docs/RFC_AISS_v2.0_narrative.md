@@ -32,7 +32,7 @@ Version 2.0 extends AISS v1.1 with:
 - **§ 15 — External Peer Observation**: unilateral recording of interactions with non-AISS systems
 - **§ 14 — PCP Protocol Stack**: formal definition of the four-layer architecture
 - **§ 16 — Vigil Behavioral Monitoring**: complete VRS, TSI, and A2C specifications
-- Updated conformance table (v1.11.1 — 502 tests passing, Linux / Python 3.13)
+- Updated conformance table (v1.11.2 — 1 056 tests passing, Windows / Python 3.12.7)
 - Updated bridge framework appendix (9 bridges)
 
 AISS does not evaluate the correctness, legality, safety, or quality of a decision.  
@@ -745,7 +745,7 @@ New Chain:                                           [genesis referencing rotati
 - Incident response plan (REQUIRED)
 - Independent security audit (annual, REQUIRED)
 
-> PiQrypt v1.11.1 implements Level 2 key lifecycle. Level 3 HSM support is planned for v2.1.
+> PiQrypt v1.11.2 implements Level 2 key lifecycle. Level 3 HSM support is planned for v2.1.
 
 ---
 
@@ -1742,7 +1742,7 @@ All AISS-compliant implementations MUST pass the normative test vectors:
 | v1.0.0 | Level 1 | 18/18 |
 | v1.5.0 | Level 2 | 69/69 |
 | v1.8.4 | Level 2 | 136/143 (7 skipped — external Ollama) |
-| **v1.11.1** | **Level 2** | **502 passed, 14 skipped (Linux / Python 3.13)** |
+| **v1.11.2** | **Level 2** | **1 056 passed, 17 skipped (Windows / Python 3.12.7)** |
 
 The 17 known failures in v1.7.1 are infrastructure-dependent (external cert authority, live server, Pro-tier features not activated in CI). They are not protocol failures.
 
@@ -2003,7 +2003,7 @@ audit_all: bool                 # If true, EVERY action produces a trustgate_aud
 
 ## Appendix H — Security Test Coverage
 
-PiQrypt v1.11.1 includes 61 dedicated security tests:
+PiQrypt v1.11.2 includes 61 dedicated security tests:
 
 | Category | Tests | Coverage |
 |----------|-------|---------|

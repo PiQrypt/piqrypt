@@ -7,7 +7,7 @@
 
 """
 AISS (Agent Identity and Signature Standard)
-PiQrypt v1.11.1
+PiQrypt v1.11.2
 
 Standards referenced:
 - RFC 8785  (JSON Canonicalization Scheme) — MANDATORY

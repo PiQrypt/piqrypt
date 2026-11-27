@@ -279,7 +279,7 @@ piqrypt verify audit.json
 
 **Built with ❤️ for autonomous systems**
 
-*PiQrypt v1.11.1 — Cryptographic Proof for AI Agents*
+*PiQrypt v1.11.2 — Cryptographic Proof for AI Agents*
 
 ---
 

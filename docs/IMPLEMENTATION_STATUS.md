@@ -1,6 +1,6 @@
-# PiQrypt v1.11.1 — AISS RFC v2.0 Implementation Status
+# PiQrypt v1.11.2 — AISS RFC v2.0 Implementation Status
 
-**Version:** 1.11.1  
+**Version:** 1.11.2  
 **Date:** 2026-11-04
 **AISS RFC:** v2.0  
 **Status:** Production Ready (Level 2)
@@ -307,7 +307,7 @@ piqrypt status
 
 ---
 
-*PiQrypt v1.11.1 — Reference Implementation of AISS v2.0*  
+*PiQrypt v1.11.2 — Reference Implementation of AISS v2.0*  
 *https://github.com/piqrypt/piqrypt*
 
 ---
