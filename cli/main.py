@@ -953,7 +953,8 @@ def cmd_trial_start(args):
     print("Starting your Pro trial. This request sends your anonymous installation ID "
           "(a random UUID) to the PiQrypt server to issue the trial.")
     try:
-        result = _trial.start_trial()
+        ref = getattr(args, 'ref', None) or None
+        result = _trial.start_trial(ref=ref)
         from datetime import datetime, timezone
         expires_dt = datetime.fromtimestamp(result["expires_at"], tz=timezone.utc)
         date_str = expires_dt.strftime("%Y-%m-%d")
@@ -1252,7 +1253,11 @@ Examples:
     # ── trial ──
     trial_p = sub.add_parser('trial', help='30-day Pro trial management')
     trial_s = trial_p.add_subparsers(dest='trial_command')
-    trial_s.add_parser('start',  help='Start the 30-day Pro trial')
+    trial_start_p = trial_s.add_parser('start',  help='Start the 30-day Pro trial')
+    trial_start_p.add_argument(
+        '--ref', metavar='LABEL',
+        help='Acquisition label ([a-z0-9_-], max 32 chars, no personal data).',
+    )
     trial_s.add_parser('status', help='Show trial status')
 
     # ── telemetry ──
