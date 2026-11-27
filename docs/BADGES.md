@@ -295,13 +295,10 @@ This project uses [PiQrypt](https://piqrypt.org) for cryptographic agent identit
 
 ```bash
 # Generate badge markdown
-piqrypt badge generate --tier free --style flat
+piqrypt badge generate --tier free --format markdown
 
-# Output:
-# [![PiQrypt Free](https://img.shields.io/badge/PiQrypt-Free-blue)](https://piqrypt.org)
-
-# Copy to clipboard
-piqrypt badge generate --tier pro --copy
+# Generate badge in SVG format
+piqrypt badge generate --tier pro --format svg
 ```
 
 ---

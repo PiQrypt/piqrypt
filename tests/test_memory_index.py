@@ -9,7 +9,8 @@ Vérifie : indexation SQLite + search rapide
 import sys
 import tempfile
 import shutil
-sys.path.insert(0, '.')
+
+sys.path.insert(0, ".")
 
 from aiss.index import MemoryIndex, get_index
 from aiss.memory import store_event, search_events, init_memory_dirs
@@ -77,17 +78,21 @@ def test_memory_integration():
     """Test intégration store_event → index automatique"""
     # Setup test directory
     test_home = Path(tempfile.mkdtemp())
-    _ = Path.home()
 
     try:
         # Override home temporarily
         import aiss.memory
+
         aiss.memory.PIQRYPT_DIR = test_home / ".piqrypt"
         aiss.memory.EVENTS_PLAIN_DIR = aiss.memory.PIQRYPT_DIR / "events" / "plain"
         aiss.memory.EVENTS_ENC_DIR = aiss.memory.PIQRYPT_DIR / "events" / "encrypted"
         aiss.memory.KEYS_DIR = aiss.memory.PIQRYPT_DIR / "keys"
         aiss.memory.MASTER_KEY_FILE = aiss.memory.KEYS_DIR / "master.key.enc"
         aiss.memory.CONFIG_FILE = aiss.memory.PIQRYPT_DIR / "config.json"
+
+        # Disable registry so _get_dirs() falls back to global paths (which we patched)
+        orig_registry = aiss.memory.REGISTRY_AVAILABLE
+        aiss.memory.REGISTRY_AVAILABLE = False
 
         init_memory_dirs()
 
@@ -119,6 +124,7 @@ def test_memory_integration():
         print("✓ memory_integration OK")
 
     finally:
+        aiss.memory.REGISTRY_AVAILABLE = orig_registry
         shutil.rmtree(test_home)
 
 
@@ -138,10 +144,12 @@ if __name__ == "__main__":
     except AssertionError as e:
         print(f"\n❌ Test failed: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)
     except Exception as e:
         print(f"\n❌ Unexpected error: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

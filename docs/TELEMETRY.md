@@ -28,7 +28,7 @@ Environment variable (an "off" value always wins over the configuration file):
 export PIQRYPT_TELEMETRY=0    # also accepted: false, no, off (any case)
 ```
 
-When telemetry is off, nothing is written to the local event log and nothing is sent. A random installation ID file (`~/.piqrypt/installation_id`) is still created on your machine; it is only transmitted while telemetry is on, and you can delete it. The only exception is the `piqrypt trial start` command: it sends this installation ID to the Trust Server to issue the trial, whatever the telemetry setting. If `--ref <label>` is passed, that label is included in the request body for acquisition tracking; it must be `[a-z0-9_-]` and at most 32 characters, and must not contain personal data.
+When telemetry is off, nothing is written to the local event log and nothing is sent. A random installation ID file (`~/.piqrypt/installation_id`) is still created on your machine; it is only transmitted while telemetry is on, and you can delete it. The only exception is the `piqrypt trial start` command: it sends this installation ID to the Trust Server to issue the trial, whatever the telemetry setting. If `--ref <label>` is passed, that label is an acquisition-tracking label: it is included in the request only when telemetry is enabled. With telemetry off, the trial request still goes through, but the `--ref` label is omitted. The label must be `[a-z0-9_-]` and at most 32 characters, and must not contain personal data.
 
 ### Label your own machines
 

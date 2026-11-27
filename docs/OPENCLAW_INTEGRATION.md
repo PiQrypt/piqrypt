@@ -367,8 +367,8 @@ response = accept_handshake(
 
 ```bash
 piqrypt status
-piqrypt identity deactivate old-agent.json
-# Or upgrade to Pro (50 agents)
+piqrypt identity list
+# Delete an agent directory in ~/.piqrypt/agents/ to free a slot, or upgrade to Pro (50 agents)
 ```
 
 ### Audit Trail Too Large

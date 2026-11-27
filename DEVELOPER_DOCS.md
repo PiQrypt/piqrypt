@@ -1193,9 +1193,9 @@ identity = generate_aiss2_identity(agent_name="my_pq_agent", passphrase="...")
 ### 14.3 Stamp with post-quantum signature + TSA
 
 ```python
-from aiss.stamp_aiss2 import stamp_event_aiss2
+from aiss.stamp_aiss2 import stamp_event_aiss2_hybrid
 
-event = stamp_event_aiss2(
+event = stamp_event_aiss2_hybrid(
     ed25519_private_key=identity["aiss1"]["private_key"],
     dilithium_private_key=identity["aiss2"]["private_key"],
     agent_id=identity["agent_id"],

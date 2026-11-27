@@ -96,6 +96,8 @@ piqrypt telemetry status      # état actuel
 
 **Note** : `PIQRYPT_TELEMETRY=0` coupe tous les événements d'usage, **sauf** `piqrypt trial start`
 (qui envoie l'installation_id pour émettre le JWT, quelle que soit la configuration télémétrie).
+Le label `--ref` est un marqueur de tracking d'acquisition : il est inclus dans la requête
+seulement si la télémétrie est activée. L'essai fonctionne sans lui.
 
 ---
 
