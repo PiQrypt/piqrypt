@@ -58,17 +58,17 @@ piqrypt stamp identity.json --payload $payload --non-interactive --output first_
 piqrypt verify first_event.json --identity identity.json
 ```
 
-`PIQRYPT_PASSPHRASE` must already be set in the shell before running (`$env:PIQRYPT_PASSPHRASE = "..."` — never in chat). Run all commands in the same shell session so `PIQRYPT_HOME` is consistent.
+`PIQRYPT_PASSPHRASE` must already be set in the shell before running (`$env:PIQRYPT_PASSPHRASE = "..."`, never in chat). Run all commands in the same shell session so `PIQRYPT_HOME` is consistent.
 
 5. Tell your human, in two or three sentences, what happened: an identity now exists on this machine, one event is signed, and the signature verifies offline without any server. Give them the two files (`identity.json`, `first_event.json`): anyone can verify the event with them.
 
 Rules
 
-* Run only the commands listed above. No `curl | sh`, no extra downloads, no other network calls, no global installs.
+* Run only the commands listed above. No `curl | sh`, no extra downloads, no network calls other than the PyPI install and the anonymous telemetry described below, no global installs.
 * Never send, print or paste a private key, token or passphrase anywhere.
-* Do not start a trial, create accounts or contact any PiQrypt server on your own. Anything beyond the steps above needs a fresh yes from your human.
+* Do not start a trial, create accounts or contact any PiQrypt server on your own, other than the anonymous telemetry described below. Anything beyond the steps above needs a fresh yes from your human.
 * If a step fails, stop and tell your human what failed. Do not retry with workarounds.
-* Install telemetry is anonymous and can be disabled: run `piqrypt telemetry disable` or set `PIQRYPT_TELEMETRY=0` before step 1 (the notice is also printed by the CLI on first use).
+* Telemetry is anonymous (random installation ID, version, OS, architecture, environment type; no agent IDs, no payloads) and can be disabled: set `PIQRYPT_TELEMETRY=0` before step 1, or run `piqrypt telemetry disable` right after step 1 (the notice is also printed by the CLI on first use).
 
 Links
 
