@@ -20,6 +20,13 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python-version: ["3.9", "3.10", "3.11", "3.12"]
         # NOTE: Python 3.8 removed — EOL depuis octobre 2024
+        # Python 3.9 has no build for the current ubuntu-latest image: run it on ubuntu-24.04
+        exclude:
+          - os: ubuntu-latest
+            python-version: "3.9"
+        include:
+          - os: ubuntu-24.04
+            python-version: "3.9"
 
     steps:
       - name: Checkout
