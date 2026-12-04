@@ -168,11 +168,30 @@ def _load_registry() -> Dict[str, Any]:
         return {"version": "1.8.4", "agents": {}}
 
 
-def _save_registry(data: Dict[str, Any]) -> None:
-    """Sauvegarde le registre."""
+def _load_registry_strict() -> Dict[str, Any]:
+    """
+    Charge le registre pour le modifier : un fichier illisible lève une exception
+    (StateFileUnreadable) au lieu d'être remplacé par un registre vide.
+    """
+    from aiss import statefile
     PIQRYPT_DIR.mkdir(parents=True, exist_ok=True)
-    REGISTRY_FILE.write_text(json.dumps(data, indent=2))
-    REGISTRY_FILE.chmod(0o600)
+    data = statefile.read_json_strict(
+        REGISTRY_FILE, dict, lambda: {"version": "1.8.4", "agents": {}}
+    )
+    if not isinstance(data.get("agents"), dict):
+        if "agents" in data:
+            raise statefile.StateFileUnreadable(
+                f"Registry '{REGISTRY_FILE}' has an invalid 'agents' field; left untouched."
+            )
+        data["agents"] = {}
+    return data
+
+
+def _save_registry(data: Dict[str, Any]) -> None:
+    """Sauvegarde le registre (écriture atomique ; appeler sous statefile.locked)."""
+    from aiss import statefile
+    PIQRYPT_DIR.mkdir(parents=True, exist_ok=True)
+    statefile.atomic_write_json(REGISTRY_FILE, data, indent=2)
 
 
 def register_agent(
@@ -193,24 +212,27 @@ def register_agent(
     Returns:
         Entrée du registre créée/mise à jour
     """
-    data = _load_registry()
+    from aiss import statefile
     now = int(time.time())
 
-    entry: Dict[str, Any] = {
-        "agent_id":   agent_id,
-        "tier":       tier,
-        "created_at": data["agents"].get(agent_name, {}).get(
-            "created_at", now
-        ),
-        "last_seen":  now,
-        "version":    "1.8.4",
-    }
+    with statefile.locked(REGISTRY_FILE):
+        data = _load_registry_strict()
 
-    if metadata:
-        entry["metadata"] = metadata
+        entry: Dict[str, Any] = {
+            "agent_id":   agent_id,
+            "tier":       tier,
+            "created_at": data["agents"].get(agent_name, {}).get(
+                "created_at", now
+            ),
+            "last_seen":  now,
+            "version":    "1.8.4",
+        }
 
-    data["agents"][agent_name] = entry
-    _save_registry(data)
+        if metadata:
+            entry["metadata"] = metadata
+
+        data["agents"][agent_name] = entry
+        _save_registry(data)
 
     logger.info(f"[Registry] Agent '{agent_name}' enregistré ({agent_id[:16]}...)")
     return entry
@@ -218,10 +240,12 @@ def register_agent(
 
 def update_last_seen(agent_name: str) -> None:
     """Met à jour le timestamp last_seen d'un agent."""
-    data = _load_registry()
-    if agent_name in data["agents"]:
-        data["agents"][agent_name]["last_seen"] = int(time.time())
-        _save_registry(data)
+    from aiss import statefile
+    with statefile.locked(REGISTRY_FILE):
+        data = _load_registry_strict()
+        if agent_name in data["agents"]:
+            data["agents"][agent_name]["last_seen"] = int(time.time())
+            _save_registry(data)
 
 
 def get_agent_info(agent_name: str) -> Optional[Dict[str, Any]]:
@@ -278,14 +302,16 @@ def unregister_agent(agent_name: str, delete_files: bool = False) -> None:
         delete_files: Si True, supprime aussi le répertoire de l'agent
                       (IRRÉVERSIBLE — à utiliser avec précaution)
     """
-    data = _load_registry()
+    from aiss import statefile
+    with statefile.locked(REGISTRY_FILE):
+        data = _load_registry_strict()
 
-    if agent_name not in data["agents"]:
-        logger.warning(f"[Registry] Agent '{agent_name}' non trouvé dans le registre")
-        return
+        if agent_name not in data["agents"]:
+            logger.warning(f"[Registry] Agent '{agent_name}' non trouvé dans le registre")
+            return
 
-    del data["agents"][agent_name]
-    _save_registry(data)
+        del data["agents"][agent_name]
+        _save_registry(data)
 
     if delete_files:
         import shutil

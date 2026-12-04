@@ -63,6 +63,8 @@ except ImportError:
     INDEX_AVAILABLE = False
     get_index = None
 
+from aiss import statefile as _statefile
+
 # ─── Constants (backward compat — remplacés dynamiquement par _get_dirs) ──────
 PIQRYPT_DIR = Path.home() / ".piqrypt"
 EVENTS_PLAIN_DIR = PIQRYPT_DIR / "events" / "plain"
@@ -329,16 +331,12 @@ def store_event_free(
     month = _month_key(event.get("timestamp", int(time.time())))
     filepath = plain_dir / f"{month}.json"
 
-    events = []
-    if filepath.exists():
-        try:
-            events = json.loads(filepath.read_text())
-        except (json.JSONDecodeError, OSError):
-            events = []
-
-    offset = len(json.dumps(events).encode('utf-8')) if events else 0
-    events.append(event)
-    filepath.write_text(json.dumps(events, indent=2))
+    # Lecture-modification-écriture sous verrou ; un fichier illisible n'est jamais écrasé.
+    with _statefile.locked(filepath):
+        events = _statefile.read_json_strict(filepath, list, list)
+        offset = len(json.dumps(events).encode('utf-8')) if events else 0
+        events.append(event)
+        _statefile.atomic_write_json(filepath, events, indent=2)
 
     # Update index — v1.6: + successor_agent_id + session_id
     if INDEX_AVAILABLE and get_index:
@@ -380,6 +378,7 @@ def load_events_free(
     agent_id: Optional[str] = None,
     agent_name: Optional[str] = None,
     session: Any = None,
+    strict: bool = False,
 ) -> List[Dict[str, Any]]:
     plain_dir, _, _, _ = _get_dirs(agent_name, session)
     plain_dir.mkdir(parents=True, exist_ok=True)
@@ -387,6 +386,9 @@ def load_events_free(
     files = [plain_dir / f"{month}.json"] if month else sorted(plain_dir.glob("*.json"))
     for f in files:
         if not f.exists():
+            continue
+        if strict:
+            all_events.extend(_statefile.read_json_strict(f, list, list))
             continue
         try:
             all_events.extend(json.loads(f.read_text()))
@@ -410,23 +412,31 @@ def store_event_pro(
     month = _month_key(event.get("timestamp", int(time.time())))
     filepath = enc_dir / f"{month}.enc"
 
-    events = []
-    offset_before = 0
-    if filepath.exists():
-        try:
-            blob = filepath.read_bytes()
-            plaintext = _aes_gcm_decrypt(master_key, blob)
-            events = json.loads(plaintext.decode("utf-8"))
+    # Un fichier chiffré illisible n'est jamais remplacé : l'écriture est refusée.
+    with _statefile.locked(filepath):
+        events = []
+        offset_before = 0
+        if filepath.exists():
+            try:
+                blob = filepath.read_bytes()
+                plaintext = _aes_gcm_decrypt(master_key, blob)
+                events = json.loads(plaintext.decode("utf-8"))
+            except (MemoryCorruptedError, PassphraseError):
+                raise
+            except (OSError, ValueError) as exc:
+                raise MemoryCorruptedError(
+                    f"Cannot read {filepath.name}: {exc}; left untouched."
+                ) from exc
+            if not isinstance(events, list):
+                raise MemoryCorruptedError(
+                    f"{filepath.name} does not hold an event list; left untouched."
+                )
             offset_before = len(plaintext)
-        except (MemoryCorruptedError, PassphraseError):
-            logger.warning(f"Could not decrypt {month}.enc — starting fresh")
-            events = []
 
-    events.append(event)
-    plaintext = json.dumps(events, indent=2).encode("utf-8")
-    encrypted = _aes_gcm_encrypt(master_key, plaintext)
-    filepath.write_bytes(encrypted)
-    filepath.chmod(0o600)
+        events.append(event)
+        plaintext = json.dumps(events, indent=2).encode("utf-8")
+        encrypted = _aes_gcm_encrypt(master_key, plaintext)
+        _statefile.atomic_write_bytes(filepath, encrypted)
 
     # Update index — v1.6: + successor_agent_id + session_id
     if INDEX_AVAILABLE and get_index:
@@ -468,6 +478,7 @@ def load_events_pro(
     agent_id: Optional[str] = None,
     agent_name: Optional[str] = None,
     session: Any = None,
+    strict: bool = False,
 ) -> List[Dict[str, Any]]:
     _, enc_dir, _, _ = _get_dirs(agent_name, session)
     master_key = _require_unlocked()
@@ -481,8 +492,12 @@ def load_events_pro(
             plaintext = _aes_gcm_decrypt(master_key, blob)
             all_events.extend(json.loads(plaintext.decode("utf-8")))
         except (MemoryCorruptedError, PassphraseError) as e:
+            if strict:
+                raise
             logger.warning(f"Could not decrypt {f.name}: {e}")
         except (json.JSONDecodeError, OSError) as e:
+            if strict:
+                raise MemoryCorruptedError(f"Cannot read {f.name}: {e}") from e
             logger.warning(f"Could not read {f.name}: {e}")
     if agent_id:
         all_events = [e for e in all_events if e.get("agent_id") == agent_id]
@@ -515,14 +530,10 @@ def store_event(
         ts = event.get("timestamp", int(time.time()))
         month = time.strftime("%Y-%m", time.localtime(ts if isinstance(ts, (int, float)) else int(time.time())))
         ev_file = plain_dir / f"{month}.json"
-        events = []
-        if ev_file.exists():
-            try:
-                events = json.loads(ev_file.read_text())
-            except Exception:
-                events = []
-        events.append(event)
-        ev_file.write_text(json.dumps(events, indent=2))
+        with _statefile.locked(ev_file):
+            events = _statefile.read_json_strict(ev_file, list, list)
+            events.append(event)
+            _statefile.atomic_write_json(ev_file, events, indent=2)
         return
     from aiss.license import is_pro
     if is_pro() and is_unlocked():
@@ -540,9 +551,13 @@ def load_events(
     agent_name: Optional[str] = None,
     session: Any = None,
     base_dir: Optional[str] = None,
+    strict: bool = False,
 ) -> List[Dict[str, Any]]:
     """
     Charge les événements d'un agent.
+
+    strict=True : un fichier d'événements illisible lève une exception au lieu d'être ignoré
+    (défaut False : le fichier est ignoré avec un avertissement).
 
     v1.8.4 : agent_name et session optionnels pour isolation par agent.
 
@@ -562,6 +577,9 @@ def load_events(
         for ev_file in sorted(plain_dir.glob("*.json")):
             if month and not ev_file.stem.startswith(month):
                 continue
+            if strict:
+                all_events.extend(_statefile.read_json_strict(ev_file, list, list))
+                continue
             try:
                 data = json.loads(ev_file.read_text())
                 if isinstance(data, list):
@@ -573,12 +591,12 @@ def load_events(
     if is_pro() and is_unlocked():
         return load_events_pro(
             month=month, agent_id=agent_id,
-            agent_name=agent_name, session=session
+            agent_name=agent_name, session=session, strict=strict
         )
     else:
         return load_events_free(
             month=month, agent_id=agent_id,
-            agent_name=agent_name, session=session
+            agent_name=agent_name, session=session, strict=strict
         )
 
 

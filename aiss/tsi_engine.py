@@ -94,11 +94,11 @@ def _load_baseline(agent_id: str) -> Dict[str, Any]:
 
 def _save_baseline(agent_id: str, data: Dict[str, Any]) -> None:
     """Sauvegarde la baseline TSI d'un agent."""
+    from aiss import statefile
     TSI_DIR.mkdir(parents=True, exist_ok=True)
     path = _tsi_path(agent_id)
     try:
-        path.write_text(json.dumps(data, indent=2))
-        path.chmod(0o600)
+        statefile.atomic_write_json(path, data, indent=2)
     except Exception as e:
         logger.warning(f"[TSI] Cannot save baseline for {agent_id}: {e}")
 
@@ -315,8 +315,24 @@ def compute_tsi(
             logger.warning(f"[TSI] Cannot compute TS for {agent_id}: {e}")
             current_score = 1.0
 
-    # Charger baseline
-    data = _load_baseline(agent_id)
+    # Charger baseline (sous verrou jusqu'à la sauvegarde ; baseline illisible = refus)
+    import contextlib
+    from aiss import statefile
+    guard = statefile.locked(_tsi_path(agent_id)) if persist else contextlib.nullcontext()
+    with guard:
+        return _update_tsi_locked(
+            agent_id, current_score, current_time, persist, statefile
+        )
+
+
+def _update_tsi_locked(agent_id, current_score, current_time, persist, statefile):
+    if persist:
+        data = statefile.read_json_strict(
+            _tsi_path(agent_id), dict,
+            lambda: {"snapshots": [], "last_state": "STABLE", "unstable_since": None},
+        )
+    else:
+        data = _load_baseline(agent_id)
     snapshots = _purge_old_snapshots(
         data.get("snapshots", []), current_time
     )

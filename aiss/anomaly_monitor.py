@@ -128,12 +128,13 @@ def _load_alerts(agent_name: str) -> List[Dict[str, Any]]:
 
 
 def _save_alerts(agent_name: str, alerts: List[Dict[str, Any]]) -> None:
+    from aiss import statefile
     path = _alerts_path(agent_name)
     path.parent.mkdir(parents=True, exist_ok=True)
     # Rotation FIFO
     if len(alerts) > MAX_ALERTS_STORED:
         alerts = alerts[-MAX_ALERTS_STORED:]
-    path.write_text(json.dumps(alerts, indent=2))
+    statefile.atomic_write_json(path, alerts, indent=2)
 
 
 def _load_vrs_history(agent_name: str) -> List[Dict[str, Any]]:
@@ -147,12 +148,13 @@ def _load_vrs_history(agent_name: str) -> List[Dict[str, Any]]:
 
 
 def _save_vrs_history(agent_name: str, history: List[Dict[str, Any]]) -> None:
+    from aiss import statefile
     path = _vrs_history_path(agent_name)
     path.parent.mkdir(parents=True, exist_ok=True)
     # Garder 30 jours
     cutoff = int(time.time()) - 30 * 86400
     history = [h for h in history if h.get("timestamp", 0) >= cutoff]
-    path.write_text(json.dumps(history, indent=2))
+    statefile.atomic_write_json(path, history, indent=2)
 
 
 # ─── VRS — Vigil Risk Score ───────────────────────────────────────────────────
@@ -603,11 +605,14 @@ def _persist_vrs(
 ) -> None:
     """Ajoute un point VRS à l'historique 30j."""
     try:
-        history = _load_vrs_history(agent_name)
-        history.append({"timestamp": current_time, "vrs": vrs, "state": state})
-        _save_vrs_history(agent_name, history)
+        from aiss import statefile
+        path = _vrs_history_path(agent_name)
+        with statefile.locked(path):
+            history = statefile.read_json_strict(path, list, list)
+            history.append({"timestamp": current_time, "vrs": vrs, "state": state})
+            _save_vrs_history(agent_name, history)
     except Exception as e:
-        logger.debug(f"[Vigil] Impossible de sauver VRS history: {e}")
+        logger.warning(f"[Vigil] Impossible de sauver VRS history: {e}")
 
 
 def _persist_alerts(
@@ -616,11 +621,14 @@ def _persist_alerts(
 ) -> None:
     """Ajoute les nouvelles alertes au journal persisté."""
     try:
-        existing = _load_alerts(agent_name)
-        existing.extend(new_alerts)
-        _save_alerts(agent_name, existing)
+        from aiss import statefile
+        path = _alerts_path(agent_name)
+        with statefile.locked(path):
+            existing = statefile.read_json_strict(path, list, list)
+            existing.extend(new_alerts)
+            _save_alerts(agent_name, existing)
     except Exception as e:
-        logger.debug(f"[Vigil] Impossible de sauver alertes: {e}")
+        logger.warning(f"[Vigil] Impossible de sauver alertes: {e}")
 
 
 # ─── Hook tsi_engine ──────────────────────────────────────────────────────────
