@@ -504,8 +504,7 @@ class TestLangChainBridge:
             """echo"""
             return q
 
-        llm = FakeListLLM(responses=["Thought: done
-Final Answer: ok"])
+        llm = FakeListLLM(responses=["Thought: done" + chr(10) + "Final Answer: ok"])
         prompt = PromptTemplate.from_template("{tools}{tool_names}{input}{agent_scratchpad}")
         agent = agents.create_react_agent(llm, [echo], prompt)
         ex = AuditedAgentExecutor(agent=agent, tools=[echo])
