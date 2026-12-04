@@ -128,6 +128,13 @@ class BridgeProtocol:
         # Timestamp de la dernière injection mémoire (pour injection delta)
         self._last_injection_ts: int = 0
 
+        if self._policy_path.exists():
+            logger.warning(
+                "[BridgeProtocol] Policy file found (%s): action blocking through "
+                "bridges is not effective in this version.",
+                self._policy_path,
+            )
+
     # ── 1. Mémoire injectée ──────────────────────────────────────────────────
 
     def on_session_start(self) -> str:
