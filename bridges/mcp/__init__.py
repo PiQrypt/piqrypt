@@ -125,12 +125,9 @@ class AuditedMCPClient(BridgeProtocol):
             "agent_id":   self.piqrypt_id,
             **payload,
         }
-        last = self._chain.last_hash()
-        if last:
-            full_payload["previous_event_hash"] = last
-        self._chain.stamp(full_payload)
+        event = self._chain.stamp(full_payload, link_key="previous_event_hash")
         self._event_count += 1
-        return self._chain.last_hash()
+        return _runtime._pq.compute_event_hash(event)
 
     # ── MCP operations ────────────────────────────────────────────────────────
 

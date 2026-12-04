@@ -52,7 +52,12 @@ def resolve_identity(
     """
     if identity_file is not None:
         return _resolve_from_file(identity_file)
-    if private_key is not None and agent_id is not None:
+    if (private_key is None) != (agent_id is None):
+        raise ValueError(
+            "private_key and agent_id must be given together "
+            "(got only one of them)."
+        )
+    if private_key is not None:
         return _resolve_from_key(private_key, agent_id)
     priv, pub = _pq.generate_keypair()
     return priv, pub, _pq.derive_agent_id(pub), None
@@ -68,6 +73,7 @@ def _resolve_from_file(identity_file: str) -> Tuple[bytes, bytes, str, Optional[
 
     passphrase = os.environ.get("PIQRYPT_PASSPHRASE")
 
+    expected_id = None
     p = Path(identity_file)
     if p.suffix == ".json" and p.exists():
         try:
@@ -76,11 +82,10 @@ def _resolve_from_file(identity_file: str) -> Tuple[bytes, bytes, str, Optional[
             raise ValueError(
                 f"Cannot read identity file '{identity_file}': {exc}"
             ) from exc
+        expected_id = data.get("agent_id")
         agent_name = data.get("agent_name") or data.get("name")
-        if not agent_name:
-            target_id = data.get("agent_id")
-            if target_id:
-                agent_name = _find_agent_by_id(target_id)
+        if not agent_name and expected_id:
+            agent_name = _find_agent_by_id(expected_id)
         if not agent_name:
             raise ValueError(
                 f"Cannot determine agent name from '{identity_file}'. "
@@ -99,12 +104,17 @@ def _resolve_from_file(identity_file: str) -> Tuple[bytes, bytes, str, Optional[
     priv = session.private_key
     pub = session.public_key
     aid = session.agent_id
+    if expected_id and aid != expected_id:
+        raise ValueError(
+            f"Identity file '{identity_file}' declares agent_id '{expected_id}' "
+            f"but agent '{agent_name}' has agent_id '{aid}'."
+        )
     return priv, pub, aid, agent_name
 
 
 def _find_agent_by_id(agent_id: str) -> Optional[str]:
     """Scan ~/.piqrypt/agents/ for an agent whose identity.json matches agent_id."""
-    agents_dir = Path.home() / ".piqrypt" / "agents"
+    from aiss.identity_session import AGENTS_DIR as agents_dir
     if not agents_dir.exists():
         return None
     for agent_dir in agents_dir.iterdir():
@@ -125,6 +135,12 @@ def _resolve_from_key(private_key: bytes, agent_id: str) -> Tuple[bytes, bytes, 
     """Derive the Ed25519 public key from raw private key bytes."""
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     pub = Ed25519PrivateKey.from_private_bytes(private_key).public_key().public_bytes_raw()
+    expected = _pq.derive_agent_id(pub)
+    if agent_id != expected:
+        raise ValueError(
+            f"agent_id '{agent_id}' does not match the private key "
+            f"(derived agent_id is '{expected}')."
+        )
     return private_key, pub, agent_id, None
 
 
@@ -196,12 +212,23 @@ class Chain:
             stored = _pq.load_events(agent_id=self._agent_id, agent_name=self._store_name)
             if stored:
                 self._last_hash = _pq.compute_event_hash(stored[-1])
-        except Exception:
-            self._last_hash = None
+        except Exception as exc:
+            raise RuntimeError(
+                f"Cannot resume the chain of agent '{self._agent_id}' "
+                f"(store: {self._store_name!r}): stored history is unreadable "
+                f"({type(exc).__name__}: {exc}). Refusing to restart from an empty "
+                "chain, which would fork it."
+            ) from exc
 
-    def stamp(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        """Stamp and store one event. Thread-safe."""
+    def stamp(self, payload: Dict[str, Any], link_key: Optional[str] = None) -> Dict[str, Any]:
+        """Stamp and store one event. Thread-safe.
+
+        link_key: if given and the chain is not empty, payload[link_key] is set to the
+        previous hash under the same lock, so it always equals the event's previous_hash.
+        """
         with self._lock:
+            if link_key and self._last_hash:
+                payload = {**payload, link_key: self._last_hash}
             event = _pq.stamp_event(
                 self._private_key,
                 self._agent_id,
