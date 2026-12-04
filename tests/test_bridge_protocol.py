@@ -1,4 +1,4 @@
-# ============================================================
+﻿# ============================================================
 #  PiQrypt — Test BridgeProtocol v1.1.0
 #
 #  Valide les 3 points du protocole sur les 4 bridges :
@@ -51,13 +51,13 @@ def _setup_piqrypt_mock():
         "private_key_bytes": b"key" * 8,
         "agent_id": "AGENT_TEST",
     }
-    mock.stamp_event          = lambda key, aid, payload: {
+    mock.stamp_event          = lambda key, aid, payload, **kw: {
         **payload,
         "_pq_agent_id": aid,
         "_pq_timestamp": int(time.time()),
         "_pq_sig": "mocksig",
     }
-    mock.store_event          = lambda e: _events.append(e)
+    mock.store_event          = lambda e, **kw: _events.append(e)
     mock.compute_event_hash   = lambda e: hashlib.sha256(
         json.dumps(e, default=str).encode()
     ).hexdigest()
@@ -84,6 +84,8 @@ def _setup_aiss_mock():
     aiss_mod.stamp_event        = _mock_pq.stamp_event
     aiss_mod.store_event        = _mock_pq.store_event
     aiss_mod.compute_event_hash = _mock_pq.compute_event_hash
+    aiss_mod.load_events        = lambda agent_id=None, agent_name=None, **kw: _memory_store
+    aiss_mod.export_identity    = lambda aid, pub: {"agent_id": aid, "public_key": "mock"}
     sys.modules["aiss"] = aiss_mod
 
     # aiss.memory
@@ -252,16 +254,24 @@ import pytest as _pytest
 def _inject_aiss_mocks():
     """Injecte les mocks aiss/piqrypt pour les tests bridge, restaure apres."""
     global _mock_pq, _memory_mod, _a2a_mod
-    # Sauvegarder modules existants
+    # Sauvegarder modules existants (aiss, piqrypt et bridges._runtime qui les importe)
     _saved = {k: v for k, v in sys.modules.items()
               if k in ('aiss', 'piqrypt') or k.startswith('aiss.') or k.startswith('piqrypt.')}
+    # Expulser bridges._runtime (et les bridges qui en dependent) pour qu'ils se
+    # reimportent avec les mocks injectes ci-dessous, pas avec l'aiss reel.
+    _bridges_to_reload = [k for k in sys.modules
+                          if k in ('bridges', 'bridges._runtime', 'bridges.mcp', 'bridges.langchain')]
+    for k in _bridges_to_reload:
+        del sys.modules[k]
     # Injecter mocks
     _mock_pq = _setup_piqrypt_mock()
     _memory_mod, _a2a_mod = _setup_aiss_mock()
     yield
     # Restaurer modules originaux
     for k in list(sys.modules.keys()):
-        if k in ('aiss', 'piqrypt') or k.startswith('aiss.') or k.startswith('piqrypt.'):
+        if k in ('aiss', 'piqrypt', 'bridges', 'bridges._runtime',
+                 'bridges.mcp', 'bridges.langchain') or \
+                k.startswith('aiss.') or k.startswith('piqrypt.'):
             del sys.modules[k]
     sys.modules.update(_saved)
 

@@ -30,13 +30,24 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def isolated_home(tmp_path, monkeypatch):
-    """Redirect ~/.piqrypt to a temp directory for every test."""
+    """
+    Redirect ~/.piqrypt to a per-test temp directory.
+
+    Also patches aiss.identity_session.AGENTS_DIR / PIQRYPT_DIR, which are
+    module-level constants set at first import — env-var changes alone would
+    not update them on subsequent tests.
+    """
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
-    # Flush Path.home() cache (Python 3.12 uses a slot; re-importing is not needed)
     monkeypatch.delenv("PIQRYPT_PASSPHRASE", raising=False)
+
+    piqrypt_dir = home / ".piqrypt"
+    import aiss.identity_session as _aisess
+    monkeypatch.setattr(_aisess, "PIQRYPT_DIR", piqrypt_dir)
+    monkeypatch.setattr(_aisess, "AGENTS_DIR", piqrypt_dir / "agents")
+
     yield home
 
 
@@ -50,11 +61,19 @@ def disable_telemetry():
 
 @pytest.fixture(autouse=True)
 def reset_chain_registry():
-    """Clear the bridge chain registry between tests."""
-    from bridges import _runtime
-    _runtime._reset_registry_for_tests()
+    """
+    Clear the bridge chain registry between tests.
+    Also flushes cached bridge module imports so each test gets a clean state
+    (bridges/conftest.py may have installed a piqrypt mock before collection).
+    """
+    for key in list(sys.modules.keys()):
+        if key in ("bridges._runtime", "bridges.mcp", "bridges.langchain",
+                   "bridges.langchain.__init__"):
+            del sys.modules[key]
     yield
-    _runtime._reset_registry_for_tests()
+    for key in list(sys.modules.keys()):
+        if key in ("bridges._runtime", "bridges.mcp", "bridges.langchain"):
+            del sys.modules[key]
 
 
 def _make_langchain_core_mocks():
@@ -100,8 +119,10 @@ def _make_langchain_core_mocks():
 
 def _create_agent(name: str, home: Path) -> dict:
     """Create a registered agent in home/.piqrypt/ and return its identity dict."""
+    import aiss.identity_session as _aisess
     from aiss.identity import create_agent_identity
-    piqrypt_dir = str(home / ".piqrypt")
+    # base_dir must match what IdentitySession will use (the patched PIQRYPT_DIR parent)
+    piqrypt_dir = str(_aisess.PIQRYPT_DIR)
     return create_agent_identity(agent_name=name, base_dir=piqrypt_dir)
 
 
