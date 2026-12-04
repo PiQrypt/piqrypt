@@ -108,12 +108,9 @@ LangChain — one parameter, agent unchanged:
 
 ```python
 from bridges.langchain import PiQryptCallbackHandler
-from langchain.agents import AgentExecutor
-
-agent = AgentExecutor(
-    agent=your_agent, tools=your_tools,
-    callbacks=[PiQryptCallbackHandler(identity=agent_id)]
-)
+# agent created with: piqrypt identity create --name my_agent
+handler = PiQryptCallbackHandler(identity_file="my_agent")
+your_chain.invoke(inputs, config={"callbacks": [handler]})
 # CrewAI:  from bridges.crewai import AuditedAgent as Agent
 # AutoGen: from bridges.autogen import AuditedAssistant
 # MCP:     from bridges.mcp import AuditedMCPClient
