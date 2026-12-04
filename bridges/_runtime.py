@@ -209,9 +209,9 @@ class Chain:
 
     def _resume(self) -> None:
         try:
-            stored = _pq.load_events(agent_id=self._agent_id, agent_name=self._store_name)
-            if stored:
-                self._last_hash = _pq.compute_event_hash(stored[-1])
+            tip = _pq.load_last_event(self._agent_id, agent_name=self._store_name)
+            if tip:
+                self._last_hash = _pq.compute_event_hash(tip)
         except Exception as exc:
             raise RuntimeError(
                 f"Cannot resume the chain of agent '{self._agent_id}' "
@@ -224,18 +224,18 @@ class Chain:
         """Stamp and store one event. Thread-safe.
 
         link_key: if given and the chain is not empty, payload[link_key] is set to the
-        previous hash under the same lock, so it always equals the event's previous_hash.
+        previous hash under the same file lock, so it always equals the event's previous_hash.
+        The previous hash is read from storage on every call, so several processes can append
+        to the same agent without forking its chain.
         """
         with self._lock:
-            if link_key and self._last_hash:
-                payload = {**payload, link_key: self._last_hash}
-            event = _pq.stamp_event(
+            event = _pq.append_stamped_event(
                 self._private_key,
                 self._agent_id,
                 payload,
-                previous_hash=self._last_hash,
+                agent_name=self._store_name,
+                link_key=link_key,
             )
-            _pq.store_event(event, agent_name=self._store_name)
             self._last_hash = _pq.compute_event_hash(event)
             return event
 

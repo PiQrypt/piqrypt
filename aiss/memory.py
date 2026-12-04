@@ -600,6 +600,104 @@ def load_events(
         )
 
 
+# ─── Ajout à une chaîne sous verrou ──────────────────────────────────────────
+def _read_month_strict(path: Path, encrypted: bool) -> List[Dict[str, Any]]:
+    """Lit un fichier mensuel d'événements ; illisible = exception, fichier intact."""
+    if not encrypted:
+        return _statefile.read_json_strict(path, list, list)
+    master_key = _require_unlocked()
+    try:
+        events = json.loads(_aes_gcm_decrypt(master_key, path.read_bytes()).decode("utf-8"))
+    except (MemoryCorruptedError, PassphraseError):
+        raise
+    except (OSError, ValueError) as exc:
+        raise MemoryCorruptedError(f"Cannot read {path.name}: {exc}") from exc
+    if not isinstance(events, list):
+        raise MemoryCorruptedError(f"{path.name} does not hold an event list.")
+    return events
+
+
+def load_last_event(
+    agent_id: str,
+    agent_name: Optional[str] = None,
+    session: Any = None,
+) -> Optional[Dict[str, Any]]:
+    """
+    Dernier événement stocké pour ``agent_id`` (lecture stricte), ou None s'il n'y en a pas.
+
+    Les fichiers mensuels sont parcourus du plus récent au plus ancien jusqu'au premier qui
+    contient un événement de cet agent ; un fichier illisible rencontré avant lève une
+    exception (StateFileUnreadable en clair, MemoryCorruptedError en chiffré).
+    """
+    from aiss.license import is_pro
+    encrypted = bool(is_pro() and is_unlocked())
+    plain_dir, enc_dir, _, _ = _get_dirs(agent_name, session)
+    directory = enc_dir if encrypted else plain_dir
+    if not directory.exists():
+        return None
+    for path in sorted(directory.glob("*.enc" if encrypted else "*.json"), reverse=True):
+        mine = [e for e in _read_month_strict(path, encrypted) if e.get("agent_id") == agent_id]
+        if mine:
+            return mine[-1]
+    return None
+
+
+def append_stamped_event(
+    private_key: Optional[bytes],
+    agent_id: Optional[str],
+    payload: Dict[str, Any],
+    agent_name: Optional[str] = None,
+    session: Any = None,
+    link_key: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Signe et stocke le prochain événement de la chaîne de ``agent_id``, de façon sûre entre
+    processus et threads.
+
+    Sous un même verrou : lit le dernier événement stocké (lecture stricte), calcule
+    previous_hash, signe (Ed25519, AISS-1), stocke atomiquement et rend l'événement.
+
+    - Premier événement d'un agent : previous_hash = None (comme stamp_event sans lien).
+    - Mois : le dernier événement est cherché du fichier mensuel le plus récent au plus
+      ancien ; le franchissement d'un mois ne rompt donc pas la chaîne.
+    - Horloge : le timestamp ne recule jamais sous celui du dernier événement.
+    - link_key : si fourni, payload[link_key] reçoit previous_hash sous le même verrou.
+    - ``session`` (IdentitySession) peut fournir la clé et l'agent_id ; le stockage chiffré
+      est utilisé si la mémoire Pro est déverrouillée, comme store_event.
+    - Historique illisible : exception, rien n'est écrit.
+    """
+    from aiss.chain import compute_event_hash
+    from aiss.license import is_pro
+    from aiss.stamp import stamp_event
+
+    if session is not None:
+        if private_key is None:
+            private_key = session.private_key
+        if agent_id is None:
+            agent_id = session.agent_id
+    if private_key is None or not agent_id:
+        raise ValueError("private_key and agent_id are required (or a session providing them)")
+
+    plain_dir, enc_dir, _, _ = _get_dirs(agent_name, session)
+    chain_dir = enc_dir if (is_pro() and is_unlocked()) else plain_dir
+    chain_dir.mkdir(parents=True, exist_ok=True)
+
+    with _statefile.locked(chain_dir / "_chain"):
+        tip = load_last_event(agent_id, agent_name=agent_name, session=session)
+        previous_hash = compute_event_hash(tip) if tip else None
+        timestamp = int(time.time())
+        if tip is not None and isinstance(tip.get("timestamp"), int):
+            timestamp = max(timestamp, tip["timestamp"])
+        if link_key and previous_hash:
+            payload = {**payload, link_key: previous_hash}
+        event = stamp_event(
+            private_key, agent_id, payload,
+            previous_hash=previous_hash, timestamp=timestamp,
+        )
+        store_event(event, agent_name=agent_name, session=session)
+    return event
+
+
 # ─── Helper index v1.6 ───────────────────────────────────────────────────────
 def _load_full_events_from_index(
     index_results: List[Dict[str, Any]],
@@ -855,6 +953,7 @@ __all__ = [
     "init_memory_dirs", "get_config",
     "unlock", "lock", "is_unlocked",
     "store_event", "store_event_free", "store_event_pro",
+    "append_stamped_event", "load_last_event",
     "load_events", "load_events_free", "load_events_pro",
     "search_events",
     "migrate_to_encrypted",

@@ -94,6 +94,7 @@ from aiss.badges import (
 from aiss.memory import (
     init_memory_dirs,
     store_event, store_event_free, store_event_pro,
+    append_stamped_event, load_last_event,
     load_events, load_events_free, load_events_pro,
     search_events,
     unlock, lock, is_unlocked,

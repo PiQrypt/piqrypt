@@ -563,7 +563,7 @@ class TestRuntimeStrictness:
         def boom(**kw):
             raise OSError("disk unreadable")
 
-        monkeypatch.setattr(_runtime._pq, "load_events", boom)
+        monkeypatch.setattr(_runtime._pq, "load_last_event", boom)
         with pytest.raises(RuntimeError, match="unreadable"):
             _runtime.get_chain(aid, None, priv, pub)
 

@@ -85,6 +85,14 @@ def _setup_aiss_mock():
     aiss_mod.store_event        = _mock_pq.store_event
     aiss_mod.compute_event_hash = _mock_pq.compute_event_hash
     aiss_mod.load_events        = lambda agent_id=None, agent_name=None, **kw: _memory_store
+    aiss_mod.load_last_event    = lambda agent_id, agent_name=None, **kw: None
+
+    def _append(priv, aid, payload, agent_name=None, session=None, link_key=None):
+        event = _mock_pq.stamp_event(priv, aid, payload)
+        _mock_pq.store_event(event)
+        return event
+
+    aiss_mod.append_stamped_event = _append
     aiss_mod.export_identity    = lambda aid, pub: {"agent_id": aid, "public_key": "mock"}
     sys.modules["aiss"] = aiss_mod
 
