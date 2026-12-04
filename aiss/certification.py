@@ -265,10 +265,12 @@ def certify_timestamp(
 
     # 7. Get TSA timestamp
     try:
-        from aiss.rfc3161 import get_tsa_timestamp
+        import base64
+        from aiss.rfc3161 import request_timestamp
 
-        # Hash audit for TSA
-        tsa_token = get_tsa_timestamp(audit_hash.encode(), tsa_url)
+        # Hash audit for TSA ; request_timestamp rend un dict dont "token" est "base64:<DER>"
+        tsa_reply = request_timestamp(audit_hash.encode(), tsa_url=tsa_url)
+        tsa_token = base64.b64decode(tsa_reply["token"].split(":", 1)[1])
 
         certificate["tsa"] = {
             "url": tsa_url,
