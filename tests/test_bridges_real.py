@@ -11,8 +11,8 @@ Real integration tests for bridges/mcp and bridges/langchain.
 Collected from tests/ (not bridges/) so pytest.ini norecursedirs = bridges
 does NOT exclude this file — CI will collect and run it.
 
-No piqrypt / aiss mock.  Third-party framework packages (langchain,
-langchain_core) are faked only when absent and restored afterwards.
+No piqrypt / aiss mock.  The LangChain tests use the real langchain-core and are
+skipped when it is not installed.
 HOME / USERPROFILE are redirected to a temp directory so the real
 ~/.piqrypt is never touched.
 """
@@ -20,7 +20,6 @@ HOME / USERPROFILE are redirected to a temp directory so the real
 import json
 import os
 import sys
-import types
 from pathlib import Path
 
 import pytest
@@ -74,47 +73,6 @@ def reset_chain_registry():
     for key in list(sys.modules.keys()):
         if key in ("bridges._runtime", "bridges.mcp", "bridges.langchain"):
             del sys.modules[key]
-
-
-def _make_langchain_core_mocks():
-    """Install minimal langchain_core stubs if not installed. Returns list of keys added."""
-    added = []
-
-    if "langchain_core" not in sys.modules:
-        lc_core = types.ModuleType("langchain_core")
-        lc_core_cb = types.ModuleType("langchain_core.callbacks")
-        lc_core_out = types.ModuleType("langchain_core.outputs")
-
-        class BaseCallbackHandler:
-            def on_llm_start(self, *a, **kw): pass
-            def on_llm_end(self, *a, **kw): pass
-            def on_llm_error(self, *a, **kw): pass
-            def on_chain_start(self, *a, **kw): pass
-            def on_chain_end(self, *a, **kw): pass
-            def on_chain_error(self, *a, **kw): pass
-            def on_tool_start(self, *a, **kw): pass
-            def on_tool_end(self, *a, **kw): pass
-            def on_tool_error(self, *a, **kw): pass
-            def on_agent_action(self, *a, **kw): pass
-            def on_agent_finish(self, *a, **kw): pass
-
-        from unittest.mock import MagicMock
-        class LLMResult:
-            def __init__(self, generations=None):
-                self.generations = generations or [[MagicMock(text="mock")]]
-
-        lc_core_cb.BaseCallbackHandler = BaseCallbackHandler
-        lc_core_out.LLMResult = LLMResult
-        lc_core.callbacks = lc_core_cb
-        lc_core.outputs = lc_core_out
-
-        for k in ["langchain_core", "langchain_core.callbacks", "langchain_core.outputs"]:
-            sys.modules[k] = {"langchain_core": lc_core,
-                               "langchain_core.callbacks": lc_core_cb,
-                               "langchain_core.outputs": lc_core_out}[k]
-            added.append(k)
-
-    return added
 
 
 def _create_agent(name: str, home: Path) -> dict:
@@ -286,19 +244,10 @@ class TestLangChainBridge:
     """Real tests for bridges/langchain — no piqrypt mock."""
 
     @pytest.fixture(autouse=True)
-    def langchain_core_stubs(self):
-        """Install langchain_core stubs if absent; restore sys.modules afterwards."""
-        added = _make_langchain_core_mocks()
-        # Remove bridge module cache so it re-imports with stubs
-        for mod_key in list(sys.modules.keys()):
-            if "bridges.langchain" in mod_key or mod_key == "bridges.langchain":
-                del sys.modules[mod_key]
+    def real_langchain_core(self):
+        """Require the real langchain-core; flush the bridge import cache."""
+        pytest.importorskip("langchain_core")
         yield
-        for key in added:
-            sys.modules.pop(key, None)
-        for mod_key in list(sys.modules.keys()):
-            if "bridges.langchain" in mod_key or mod_key == "bridges.langchain":
-                del sys.modules[mod_key]
 
     def test_ephemeral_stamps_events(self, isolated_home):
         """Ephemeral handler: 3 events (init + 2 manual), chain verifies."""
@@ -441,17 +390,238 @@ class TestLangChainBridge:
         """verify_chain returns True after handler processes multiple callbacks."""
         from bridges.langchain import PiQryptCallbackHandler
         import aiss
-        from unittest.mock import MagicMock
+        from langchain_core.outputs import LLMResult
 
         handler = PiQryptCallbackHandler()
         # Simulate LLM callbacks
         handler.on_llm_start({"name": "gpt-test"}, ["prompt"])
-        lc_out = sys.modules["langchain_core.outputs"]
-        handler.on_llm_end(lc_out.LLMResult())
+        handler.on_llm_end(LLMResult(generations=[[]]))
         handler.on_chain_start({"name": "my_chain"}, {"input": "hello"})
         handler.on_chain_end({"output": "world"})
 
         events = aiss.load_events(agent_id=handler.piqrypt_id)
         assert len(events) >= 5  # init + 4 callbacks
         identity = aiss.export_identity(handler.piqrypt_id, handler._pub)
+        assert aiss.verify_chain(events, identity) is True
+
+    def test_on_start_hooks_accept_serialized_none(self, isolated_home):
+        """LangChain may pass serialized=None; no hook may raise."""
+        from bridges.langchain import PiQryptCallbackHandler
+        handler = PiQryptCallbackHandler()
+        handler.on_llm_start(None, ["p"])
+        handler.on_chain_start(None, {"a": 1})
+        handler.on_tool_start(None, "x")
+
+    def test_readme_snippet_on_runnable_lambda(self, isolated_home):
+        """README usage: chain_start and chain_end stored, no callback error."""
+        _create_agent("lc_readme", isolated_home)
+        from langchain_core.runnables import RunnableLambda
+        from bridges.langchain import PiQryptCallbackHandler
+        import aiss
+
+        handler = PiQryptCallbackHandler(identity_file="lc_readme")
+        assert handler.raise_error is True
+        out = RunnableLambda(lambda x: {"y": x["x"]}).invoke(
+            {"x": 1}, config={"callbacks": [handler]})
+        assert out == {"y": 1}
+
+        events = aiss.load_events(agent_id=handler.piqrypt_id, agent_name="lc_readme")
+        types_ = [e["payload"]["event_type"] for e in events]
+        assert "chain_start" in types_ and "chain_end" in types_
+        identity = aiss.export_identity(handler.piqrypt_id, handler._pub)
+        assert aiss.verify_chain(events, identity) is True
+
+    def test_blocked_tool_is_not_executed(self, isolated_home):
+        """A gate refusal must stop the tool, and no tool_end is stored."""
+        from langchain_core.tools import tool
+        from bridges.langchain import PiQryptCallbackHandler
+        import aiss
+
+        ran = []
+
+        @tool
+        def danger(q: str) -> str:
+            """Dangerous tool."""
+            ran.append(q)
+            return "done"
+
+        handler = PiQryptCallbackHandler()
+        handler.on_action_gate = lambda action: False
+        with pytest.raises(RuntimeError):
+            danger.invoke({"q": "x"}, config={"callbacks": [handler]})
+
+        assert ran == []
+        types_ = [e["payload"]["event_type"]
+                  for e in aiss.load_events(agent_id=handler.piqrypt_id)]
+        assert "tool_blocked_by_trustgate" in types_
+        assert "tool_end" not in types_
+
+    def test_memory_injected_on_second_start_and_gate_name(self, isolated_home, monkeypatch):
+        """identity_file with no agent_name: memory and gate use the store name."""
+        _create_agent("lc_mem", isolated_home)
+        from bridges.langchain import PiQryptCallbackHandler
+
+        first = PiQryptCallbackHandler(identity_file="lc_mem")
+        assert first._agent_name == "lc_mem"
+        first._stamp({"event_type": "something_done"})
+
+        second = PiQryptCallbackHandler(identity_file="lc_mem")
+        assert second._agent_name == "lc_mem"
+        assert "something_done" in second.memory_context
+
+        pe = pytest.importorskip("trustgate.policy_engine")
+        seen = []
+
+        class _Out:
+            outcome = "ALLOW"
+            reason = ""
+
+        dec = pytest.importorskip("trustgate.decision")
+
+        class _Ctx:
+            def __init__(self, **kw):
+                self.__dict__.update(kw)
+
+        monkeypatch.setattr(dec, "EvaluationContext", _Ctx)
+        monkeypatch.setattr(pe, "evaluate", lambda ctx, policy: seen.append(ctx) or _Out())
+        monkeypatch.setattr(second, "_load_policy", lambda: object())
+        second.on_tool_start({"name": "t"}, "in")
+        assert seen and seen[0].agent_name == "lc_mem"
+
+    def test_audited_agent_executor_pre_1_0(self, isolated_home):
+        """AuditedAgentExecutor with a real langchain < 1.0 (AgentExecutor present)."""
+        agents = pytest.importorskip("langchain.agents")
+        if not hasattr(agents, "AgentExecutor"):
+            pytest.skip("langchain >= 1.0 has no AgentExecutor")
+        from langchain_core.language_models.fake import FakeListLLM
+        from langchain_core.prompts import PromptTemplate
+        from langchain_core.tools import tool
+        from bridges.langchain import AuditedAgentExecutor
+        import aiss
+
+        @tool
+        def echo(q: str) -> str:
+            """echo"""
+            return q
+
+        llm = FakeListLLM(responses=["Thought: done
+Final Answer: ok"])
+        prompt = PromptTemplate.from_template("{tools}{tool_names}{input}{agent_scratchpad}")
+        agent = agents.create_react_agent(llm, [echo], prompt)
+        ex = AuditedAgentExecutor(agent=agent, tools=[echo])
+        assert ex.invoke({"input": "hi"})["output"] == "ok"
+        events = aiss.load_events(agent_id=ex.piqrypt_id)
+        assert [e["payload"]["event_type"] for e in events] == [
+            "executor_invoke", "executor_complete"]
+        assert aiss.verify_chain(events, aiss.export_identity(ex.piqrypt_id, ex._pub)) is True
+
+    def test_explicit_key_agent_name(self, isolated_home):
+        """Explicit key path: with no agent_name the name falls back to the agent_id."""
+        import aiss
+        from bridges.langchain import PiQryptCallbackHandler
+        priv, pub = aiss.generate_keypair()
+        aid = aiss.derive_agent_id(pub)
+        assert PiQryptCallbackHandler(private_key=priv, agent_id=aid)._agent_name == aid
+
+
+# ── Runtime / MCP strictness ───────────────────────────────────────────────────
+
+class TestRuntimeStrictness:
+
+    def test_key_without_agent_id_raises(self, isolated_home):
+        import aiss
+        from bridges import _runtime
+        priv, pub = aiss.generate_keypair()
+        with pytest.raises(ValueError):
+            _runtime.resolve_identity(private_key=priv)
+        with pytest.raises(ValueError):
+            _runtime.resolve_identity(agent_id=aiss.derive_agent_id(pub))
+
+    def test_mismatched_agent_id_raises(self, isolated_home):
+        import aiss
+        from bridges import _runtime
+        priv, _ = aiss.generate_keypair()
+        _, other_pub = aiss.generate_keypair()
+        with pytest.raises(ValueError):
+            _runtime.resolve_identity(private_key=priv,
+                                      agent_id=aiss.derive_agent_id(other_pub))
+
+    def test_json_agent_id_must_match(self, isolated_home, tmp_path):
+        _create_agent("rt_match", isolated_home)
+        from bridges import _runtime
+        f = tmp_path / "id.json"
+        f.write_text(json.dumps({"agent_name": "rt_match", "agent_id": "WRONG"}),
+                     encoding="utf-8")
+        with pytest.raises(ValueError):
+            _runtime.resolve_identity(identity_file=str(f))
+
+    def test_unreadable_history_raises(self, isolated_home, monkeypatch):
+        import aiss
+        from bridges import _runtime
+        priv, pub = aiss.generate_keypair()
+        aid = aiss.derive_agent_id(pub)
+
+        def boom(**kw):
+            raise OSError("disk unreadable")
+
+        monkeypatch.setattr(_runtime._pq, "load_events", boom)
+        with pytest.raises(RuntimeError, match="unreadable"):
+            _runtime.get_chain(aid, None, priv, pub)
+
+    def test_threaded_payload_links_equal_previous_hash(self, isolated_home):
+        import threading
+        import aiss
+        from bridges.mcp import AuditedMCPClient
+
+        client = AuditedMCPClient()
+        n_threads, per = 8, 10
+
+        def work():
+            for i in range(per):
+                client._stamp("t", {"i": i})
+
+        ts = [threading.Thread(target=work) for _ in range(n_threads)]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+
+        events = aiss.load_events(agent_id=client.piqrypt_id)
+        assert len(events) == n_threads * per
+        linked = [e for e in events if "previous_event_hash" in e["payload"]]
+        assert len(linked) == len(events) - 1
+        assert all(e["payload"]["previous_event_hash"] == e["previous_hash"] for e in linked)
+        identity = aiss.export_identity(client.piqrypt_id, client._pub)
+        assert aiss.verify_chain(events, identity) is True
+
+
+class TestPassphraseIdentity:
+
+    def _make(self, isolated_home):
+        import aiss.identity_session as _aisess
+        from aiss.identity import create_agent_identity
+        create_agent_identity(agent_name="secured", passphrase="s3cret-pass",
+                              base_dir=str(_aisess.PIQRYPT_DIR))
+
+    def test_missing_passphrase_raises(self, isolated_home):
+        self._make(isolated_home)
+        from bridges import _runtime
+        with pytest.raises(ValueError):
+            _runtime.resolve_identity(identity_file="secured")
+
+    def test_wrong_passphrase_raises(self, isolated_home, monkeypatch):
+        self._make(isolated_home)
+        from bridges import _runtime
+        monkeypatch.setenv("PIQRYPT_PASSPHRASE", "not-it")
+        with pytest.raises(ValueError):
+            _runtime.resolve_identity(identity_file="secured")
+
+    def test_correct_passphrase_stamps_and_verifies(self, isolated_home, monkeypatch):
+        self._make(isolated_home)
+        import aiss
+        monkeypatch.setenv("PIQRYPT_PASSPHRASE", "s3cret-pass")
+        from bridges.mcp import AuditedMCPClient
+        client = AuditedMCPClient(identity_file="secured")
+        client._stamp("a", {})
+        client._stamp("b", {})
+        events = aiss.load_events(agent_id=client.piqrypt_id, agent_name="secured")
+        identity = aiss.export_identity(client.piqrypt_id, client._pub)
         assert aiss.verify_chain(events, identity) is True
