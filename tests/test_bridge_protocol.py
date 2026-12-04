@@ -1,4 +1,4 @@
-﻿# ============================================================
+# ============================================================
 #  PiQrypt — Test BridgeProtocol v1.1.0
 #
 #  Valide les 3 points du protocole sur les 4 bridges :
