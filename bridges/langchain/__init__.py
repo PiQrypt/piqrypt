@@ -69,13 +69,15 @@ def _h(value: Any) -> str:
     return hashlib.sha256(str(value).encode("utf-8")).hexdigest()
 
 
-def _resolve_agent_name(identity_file, agent_id, agent_name):
+def _resolve_agent_name(identity_file, agent_id, agent_name, store_name=None):
     """
     Résout le nom lisible de l'agent pour BridgeProtocol.
-    Priorité : agent_name explicite > agent_id > 'default'
+    Priorité : agent_name explicite > nom du store résolu > agent_id > 'default'
     """
     if agent_name:
         return agent_name
+    if store_name:
+        return store_name
     if agent_id:
         return agent_id
     return "default"
@@ -102,6 +104,11 @@ class PiQryptCallbackHandler(BaseCallbackHandler, BridgeProtocol):
         system_prompt = BASE_PROMPT + handler.memory_context
     """
 
+    # Fail closed: LangChain swallows handler exceptions unless raise_error is True,
+    # which would let a blocked tool run anyway. A stamping failure therefore also
+    # stops the user's chain.
+    raise_error = True
+
     def __init__(
         self,
         identity_file: Optional[str] = None,
@@ -122,7 +129,7 @@ class PiQryptCallbackHandler(BaseCallbackHandler, BridgeProtocol):
         self._chain = _runtime.get_chain(self._pq_id, _store, self._pq_key, self._pub)
 
         # ── Résolution nom agent pour mémoire ────────────────────────────────
-        self._agent_name = _resolve_agent_name(identity_file, agent_id, agent_name)
+        self._agent_name = _resolve_agent_name(identity_file, agent_id, agent_name, _store)
         self._enable_gate = enable_gate
 
         # ── BridgeProtocol — accès mémoire + gate ────────────────────────────
@@ -163,7 +170,7 @@ class PiQryptCallbackHandler(BaseCallbackHandler, BridgeProtocol):
         """Stamp every LLM call start."""
         self._stamp({
             "event_type": "llm_start",
-            "model": serialized.get("name", "unknown"),
+            "model": (serialized or {}).get("name") or kwargs.get("name") or "unknown",
             "prompt_hash": _h(prompts),
             "aiss_profile": "AISS-1",
         })
@@ -193,7 +200,7 @@ class PiQryptCallbackHandler(BaseCallbackHandler, BridgeProtocol):
         v1.1.0 : gate TrustGate avant l'exécution si enable_gate=True.
         Lève RuntimeError si l'action est bloquée — arrêt obligatoire.
         """
-        tool_name = serialized.get("name", "unknown")
+        tool_name = (serialized or {}).get("name") or kwargs.get("name") or "unknown"
 
         # ── Gate TrustGate ────────────────────────────────────────────────────
         if self._enable_gate and _BRIDGE_PROTOCOL_AVAILABLE:
@@ -255,7 +262,7 @@ class PiQryptCallbackHandler(BaseCallbackHandler, BridgeProtocol):
 
         self._stamp({
             "event_type": "chain_start",
-            "chain_name": serialized.get("name", "unknown"),
+            "chain_name": (serialized or {}).get("name") or kwargs.get("name") or "unknown",
             "inputs_hash": _h(inputs),
             "peer_agent_id": peer_id or "",
             "peer_known": bool(peer_summary),
@@ -367,7 +374,7 @@ if _AGENT_EXECUTOR_AVAILABLE:
                 agent_id=agent_id,
             )
             self._chain = _runtime.get_chain(self._pq_id, _store, self._pq_key, self._pub)
-            self._agent_name = _resolve_agent_name(identity_file, agent_id, agent_name)
+            self._agent_name = _resolve_agent_name(identity_file, agent_id, agent_name, _store)
 
         def invoke(self, input: Dict, **kwargs) -> Dict:
             """Invoke agent and stamp input + output."""
