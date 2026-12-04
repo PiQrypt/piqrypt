@@ -18,6 +18,7 @@ try:
         stamp_event, stamp_genesis_event,
         verify_signature, verify_event, export_identity,
         store_event, verify_chain, export_audit_chain,
+        compute_event_hash,
     )
     from aiss.license import (  # noqa: F401
         get_tier, get_license_info, activate_license, is_pro,
@@ -42,7 +43,7 @@ __all__ = [
     "generate_keypair", "derive_agent_id",
     "stamp_event", "stamp_genesis_event",
     "verify_signature", "verify_event", "export_identity",
-    "store_event", "verify_chain", "export_audit_chain",
+    "store_event", "verify_chain", "export_audit_chain", "compute_event_hash",
     "load_identity",
     "get_tier", "get_license_info", "activate_license", "is_pro",
 ]
