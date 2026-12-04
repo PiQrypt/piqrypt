@@ -462,7 +462,8 @@ def build_cosigned_handshake_event(
     event_copy = {k: v for k, v in event.items()}
     canonical = canonicalize(event_copy)
     signature = ed25519.sign(my_private_key, canonical)
-    event["signature"] = ed25519.encode_base58(signature)
+    # Base64 comme tout événement de chaîne : verify_signature lit du base64.
+    event["signature"] = ed25519.encode_base64(signature)
 
     logger.info("Co-signed handshake event created")
 
