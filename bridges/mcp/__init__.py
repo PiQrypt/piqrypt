@@ -32,6 +32,8 @@ try:
 except ImportError:
     raise ImportError("piqrypt is required. Install with: pip install piqrypt")
 
+from bridges import _runtime
+
 # ── BridgeProtocol — contrat moteur AISS ──────────────────────────────────────
 try:
     from aiss.bridge_protocol import BridgeProtocol, BridgeAction
@@ -44,14 +46,6 @@ except ImportError:
 
 def _h(value: Any) -> str:
     return hashlib.sha256(str(value).encode("utf-8")).hexdigest()
-
-
-def _resolve_identity(identity_file, agent_name):
-    if identity_file:
-        identity = aiss.load_identity(identity_file)
-        return identity["private_key_bytes"], identity["agent_id"]
-    pq_priv, pq_pub = aiss.generate_keypair()
-    return pq_priv, aiss.derive_agent_id(pq_pub)
 
 
 class AuditedMCPClient(BridgeProtocol):
@@ -83,14 +77,16 @@ class AuditedMCPClient(BridgeProtocol):
         memory_depth: int = 10,
         enable_gate: bool = True,
     ):
-        self.server_url  = server_url
-        self._priv, self.piqrypt_id = _resolve_identity(identity_file, agent_name)
-        self._last_hash: Optional[str] = None
+        self.server_url = server_url
+        self._priv, self._pub, self.piqrypt_id, _store = _runtime.resolve_identity(
+            identity_file=identity_file,
+        )
+        self._chain = _runtime.get_chain(self.piqrypt_id, _store, self._priv, self._pub)
         self._event_count = 0
         self._enable_gate = enable_gate
 
         # Résolution nom agent
-        self._agent_name = agent_name or self.piqrypt_id[:16]
+        self._agent_name = agent_name or _store or self.piqrypt_id[:16]
 
         # BridgeProtocol
         if _BRIDGE_PROTOCOL_AVAILABLE:
@@ -124,19 +120,17 @@ class AuditedMCPClient(BridgeProtocol):
     # ── Core stamping ─────────────────────────────────────────────────────────
 
     def _stamp(self, event_type: str, payload: Dict[str, Any]) -> str:
-        event = {
+        full_payload = {
             "event_type": event_type,
             "agent_id":   self.piqrypt_id,
             **payload,
         }
-        if self._last_hash:
-            event["previous_event_hash"] = self._last_hash
-
-        stamped = aiss.stamp_event(self._priv, self.piqrypt_id, event)
-        aiss.store_event(stamped)
-        self._last_hash = aiss.compute_event_hash(stamped)
+        last = self._chain.last_hash()
+        if last:
+            full_payload["previous_event_hash"] = last
+        self._chain.stamp(full_payload)
         self._event_count += 1
-        return self._last_hash
+        return self._chain.last_hash()
 
     # ── MCP operations ────────────────────────────────────────────────────────
 
@@ -253,10 +247,15 @@ class AuditedMCPClient(BridgeProtocol):
 
     @property
     def last_event_hash(self) -> Optional[str]:
-        return self._last_hash
+        return self._chain.last_hash()
 
-    def export_audit(self, path: str) -> str:
-        aiss.export_audit_chain(path)
+    def export_audit(self, path: str, agent_id: Optional[str] = None) -> str:
+        """Export the audit chain to a JSON file."""
+        if agent_id is not None:
+            chain = _find_chain_by_agent_id(agent_id)
+        else:
+            chain = self._chain
+        chain.export(path)
         return path
 
     def __repr__(self):
@@ -267,9 +266,33 @@ class AuditedMCPClient(BridgeProtocol):
         )
 
 
-def export_audit(path: str) -> str:
-    """Export the full MCP audit trail to a JSON file."""
-    aiss.export_audit_chain(path)
+def _find_chain_by_agent_id(agent_id: str) -> "_runtime.Chain":
+    chains = _runtime._all_chains()
+    for (aid, _), chain in chains.items():
+        if aid == agent_id:
+            return chain
+    raise ValueError(f"No active chain for agent_id='{agent_id}'")
+
+
+def export_audit(path: str, agent_id: Optional[str] = None) -> str:
+    """
+    Export the full MCP audit trail to a JSON file.
+
+    agent_id: select a specific agent when multiple chains are active.
+              Omit to use the only active chain; raises if there are none or several.
+    """
+    chains = _runtime._all_chains()
+    if agent_id is not None:
+        chain = _find_chain_by_agent_id(agent_id)
+    elif len(chains) == 0:
+        raise RuntimeError("No active chain in this process. Create an AuditedMCPClient first.")
+    elif len(chains) > 1:
+        raise RuntimeError(
+            f"Multiple active chains ({len(chains)}). Pass agent_id=... to select one."
+        )
+    else:
+        chain = next(iter(chains.values()))
+    chain.export(path)
     return path
 
 

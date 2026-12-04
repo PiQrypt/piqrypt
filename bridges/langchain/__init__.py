@@ -16,7 +16,7 @@ Install:
     pip install piqrypt-langchain
 
 Usage:
-    from piqrypt_langchain import AuditedAgentExecutor, piqrypt_tool, stamp_chain
+    from piqrypt_langchain import PiQryptCallbackHandler, piqrypt_tool, stamp_chain
 """
 
 __version__ = "1.1.0"
@@ -34,14 +34,22 @@ except ImportError:
         "piqrypt is required. Install with: pip install piqrypt"
     )
 
+from bridges import _runtime
+
 try:
-    from langchain.agents import AgentExecutor
-    from langchain.callbacks.base import BaseCallbackHandler
-    from langchain.schema import LLMResult
+    from langchain_core.callbacks import BaseCallbackHandler
+    from langchain_core.outputs import LLMResult
 except ImportError:
     raise ImportError(
-        "langchain is required. Install with: pip install langchain"
+        "langchain-core is required. Install with: pip install langchain-core"
     )
+
+try:
+    from langchain.agents import AgentExecutor
+    _AGENT_EXECUTOR_AVAILABLE = True
+except ImportError:
+    AgentExecutor = None
+    _AGENT_EXECUTOR_AVAILABLE = False
 
 # ── BridgeProtocol — contrat moteur AISS ──────────────────────────────────────
 try:
@@ -61,23 +69,6 @@ def _h(value: Any) -> str:
     return hashlib.sha256(str(value).encode("utf-8")).hexdigest()
 
 
-def _load_identity(identity_file: str):
-    """Load PiQrypt identity from file."""
-    identity = aiss.load_identity(identity_file)
-    return identity["private_key_bytes"], identity["agent_id"]
-
-
-def _resolve_identity(identity_file, private_key, agent_id):
-    """Resolve PiQrypt identity from file or explicit keys."""
-    if identity_file:
-        return _load_identity(identity_file)
-    elif private_key and agent_id:
-        return private_key, agent_id
-    else:
-        pq_priv, pq_pub = aiss.generate_keypair()
-        return pq_priv, aiss.derive_agent_id(pq_pub)
-
-
 def _resolve_agent_name(identity_file, agent_id, agent_name):
     """
     Résout le nom lisible de l'agent pour BridgeProtocol.
@@ -94,7 +85,7 @@ def _resolve_agent_name(identity_file, agent_id, agent_name):
 
 class PiQryptCallbackHandler(BaseCallbackHandler, BridgeProtocol):
     """
-    LangChain callback handler que stamps every LLM call,
+    LangChain callback handler that stamps every LLM call,
     tool call, and chain event with PiQrypt cryptographic proof.
 
     v1.1.0 — BridgeProtocol intégré :
@@ -103,16 +94,12 @@ class PiQryptCallbackHandler(BaseCallbackHandler, BridgeProtocol):
         - Historique peer A2A sur on_chain_start si peer_agent_id détecté
 
     Usage:
-        handler = PiQryptCallbackHandler(
-            identity_file="my-agent.json",
-            agent_name="trading_bot",       # nom pour la mémoire
-            inject_memory=True,             # injecter mémoire au démarrage
-        )
+        handler = PiQryptCallbackHandler(identity_file="my_agent")
+        # agent created with: piqrypt identity create --name my_agent
+        your_chain.invoke(inputs, config={"callbacks": [handler]})
+
         # Récupérer le bloc mémoire pour l'injecter dans le system prompt :
         system_prompt = BASE_PROMPT + handler.memory_context
-
-        llm = ChatOpenAI(callbacks=[handler])
-        agent = AgentExecutor(agent=agent, tools=tools, callbacks=[handler])
     """
 
     def __init__(
@@ -125,11 +112,14 @@ class PiQryptCallbackHandler(BaseCallbackHandler, BridgeProtocol):
         memory_depth: int = 10,
         enable_gate: bool = True,
     ):
-        # ── Identité cryptographique (inchangé) ──────────────────────────────
+        # ── Identité cryptographique ──────────────────────────────────────────
         BaseCallbackHandler.__init__(self)
-        self._pq_key, self._pq_id = _resolve_identity(
-            identity_file, private_key, agent_id
+        self._pq_key, self._pub, self._pq_id, _store = _runtime.resolve_identity(
+            identity_file=identity_file,
+            private_key=private_key,
+            agent_id=agent_id,
         )
+        self._chain = _runtime.get_chain(self._pq_id, _store, self._pq_key, self._pub)
 
         # ── Résolution nom agent pour mémoire ────────────────────────────────
         self._agent_name = _resolve_agent_name(identity_file, agent_id, agent_name)
@@ -143,18 +133,15 @@ class PiQryptCallbackHandler(BaseCallbackHandler, BridgeProtocol):
                 memory_depth=memory_depth,
             )
 
-        # ── Compteur events (inchangé) ────────────────────────────────────────
+        # ── Compteur events ───────────────────────────────────────────────────
         self._event_count = 0
-        self._last_event_hash: Optional[str] = None
 
         # ── Injection mémoire au démarrage ────────────────────────────────────
-        # Le bloc est disponible via handler.memory_context pour injection
-        # dans le system prompt avant la première inférence.
         self.memory_context: str = ""
         if inject_memory and _BRIDGE_PROTOCOL_AVAILABLE:
             self.memory_context = self.on_session_start()
 
-        # ── Event de démarrage (inchangé) ─────────────────────────────────────
+        # ── Event de démarrage ────────────────────────────────────────────────
         self._stamp({
             "event_type": "callback_handler_initialized",
             "framework": "langchain",
@@ -166,11 +153,9 @@ class PiQryptCallbackHandler(BaseCallbackHandler, BridgeProtocol):
     # ── Stamp helper interne ──────────────────────────────────────────────────
 
     def _stamp(self, payload: Dict) -> None:
-        """Stamp + store un event, met à jour le compteur et le dernier hash."""
-        event = aiss.stamp_event(self._pq_key, self._pq_id, payload)
-        aiss.store_event(event)
+        """Stamp + store un event, met à jour le compteur."""
+        self._chain.stamp(payload)
         self._event_count += 1
-        self._last_event_hash = aiss.compute_event_hash(event)
 
     # ── LLM events (inchangés) ────────────────────────────────────────────────
 
@@ -218,7 +203,6 @@ class PiQryptCallbackHandler(BaseCallbackHandler, BridgeProtocol):
             )
             allowed = self.on_action_gate(action)
             if not allowed:
-                # Stamp le blocage avant de lever l'exception
                 self._stamp({
                     "event_type": "tool_blocked_by_trustgate",
                     "tool_name": tool_name,
@@ -278,8 +262,6 @@ class PiQryptCallbackHandler(BaseCallbackHandler, BridgeProtocol):
             "aiss_profile": "AISS-1",
         })
 
-        # Le peer_summary est disponible pour injection dans le prochain prompt
-        # via handler.peer_context (accessible depuis l'application)
         self.peer_context: str = peer_summary
 
     def on_chain_end(self, outputs: Dict, **kwargs) -> None:
@@ -293,11 +275,10 @@ class PiQryptCallbackHandler(BaseCallbackHandler, BridgeProtocol):
             "aiss_profile": "AISS-1",
         })
 
-        # Delta mémoire disponible après chaque chain — pour longues sessions
         if _BRIDGE_PROTOCOL_AVAILABLE:
             delta = self.on_session_update()
             if delta:
-                self.memory_context = delta  # Le handler expose le delta
+                self.memory_context = delta
 
     def on_chain_error(self, error: Exception, **kwargs) -> None:
         """Stamp chain errors."""
@@ -339,68 +320,86 @@ class PiQryptCallbackHandler(BaseCallbackHandler, BridgeProtocol):
 
     @property
     def last_event_hash(self) -> Optional[str]:
-        return self._last_event_hash
+        return self._chain.last_hash()
 
-    def export_audit(self, output_path: str = "langchain-audit.json") -> str:
-        aiss.export_audit_chain(output_path)
+    def export_audit(self, output_path: str = "langchain-audit.json", agent_id: Optional[str] = None) -> str:
+        """Export the audit chain to a JSON file."""
+        if agent_id is not None:
+            chain = _find_chain_by_agent_id(agent_id)
+        else:
+            chain = self._chain
+        chain.export(output_path)
         return output_path
 
 
-# ─── AuditedAgentExecutor (inchangé) ─────────────────────────────────────────
+# ─── AuditedAgentExecutor ─────────────────────────────────────────────────────
 
-class AuditedAgentExecutor(AgentExecutor):
-    """
-    LangChain AgentExecutor with PiQrypt audit trail.
-    Drop-in replacement for AgentExecutor.
-    """
-
-    model_config = {"arbitrary_types_allowed": True}
-
-    def __init__(
-        self,
-        *args,
-        identity_file: Optional[str] = None,
-        private_key: Optional[bytes] = None,
-        agent_id: Optional[str] = None,
-        agent_name: Optional[str] = None,
-        **kwargs,
-    ):
-        super().__init__(*args, **kwargs)
-        self._pq_key, self._pq_id = _resolve_identity(
-            identity_file, private_key, agent_id
+def _require_agent_executor():
+    if not _AGENT_EXECUTOR_AVAILABLE:
+        raise ImportError(
+            "langchain AgentExecutor is not available. "
+            "Install with: pip install langchain"
         )
-        self._agent_name = _resolve_agent_name(identity_file, agent_id, agent_name)
-
-    def invoke(self, input: Dict, **kwargs) -> Dict:
-        """Invoke agent and stamp input + output."""
-        start_event = aiss.stamp_event(self._pq_key, self._pq_id, {
-            "event_type": "executor_invoke",
-            "input_hash": _h(input),
-            "aiss_profile": "AISS-1",
-        })
-        aiss.store_event(start_event)
-
-        result = super().invoke(input, **kwargs)
-
-        aiss.store_event(aiss.stamp_event(self._pq_key, self._pq_id, {
-            "event_type": "executor_complete",
-            "output_hash": _h(result),
-            "previous_event_hash": aiss.compute_event_hash(start_event),
-            "aiss_profile": "AISS-1",
-        }))
-
-        return result
-
-    def export_audit(self, output_path: str = "langchain-audit.json") -> str:
-        aiss.export_audit_chain(output_path)
-        return output_path
-
-    @property
-    def piqrypt_id(self) -> str:
-        return self._pq_id
 
 
-# ─── piqrypt_tool decorator (inchangé) ────────────────────────────────────────
+if _AGENT_EXECUTOR_AVAILABLE:
+    class AuditedAgentExecutor(AgentExecutor):
+        """
+        LangChain AgentExecutor with PiQrypt audit trail.
+        Drop-in replacement for AgentExecutor.
+        """
+
+        model_config = {"arbitrary_types_allowed": True}
+
+        def __init__(
+            self,
+            *args,
+            identity_file: Optional[str] = None,
+            private_key: Optional[bytes] = None,
+            agent_id: Optional[str] = None,
+            agent_name: Optional[str] = None,
+            **kwargs,
+        ):
+            super().__init__(*args, **kwargs)
+            self._pq_key, self._pub, self._pq_id, _store = _runtime.resolve_identity(
+                identity_file=identity_file,
+                private_key=private_key,
+                agent_id=agent_id,
+            )
+            self._chain = _runtime.get_chain(self._pq_id, _store, self._pq_key, self._pub)
+            self._agent_name = _resolve_agent_name(identity_file, agent_id, agent_name)
+
+        def invoke(self, input: Dict, **kwargs) -> Dict:
+            """Invoke agent and stamp input + output."""
+            self._chain.stamp({
+                "event_type": "executor_invoke",
+                "input_hash": _h(input),
+                "aiss_profile": "AISS-1",
+            })
+            result = super().invoke(input, **kwargs)
+            self._chain.stamp({
+                "event_type": "executor_complete",
+                "output_hash": _h(result),
+                "previous_event_hash": self._chain.last_hash(),
+                "aiss_profile": "AISS-1",
+            })
+            return result
+
+        def export_audit(self, output_path: str = "langchain-audit.json") -> str:
+            self._chain.export(output_path)
+            return output_path
+
+        @property
+        def piqrypt_id(self) -> str:
+            return self._pq_id
+else:
+    class AuditedAgentExecutor:
+        """Placeholder raised when langchain is not installed."""
+        def __init__(self, *args, **kwargs):
+            _require_agent_executor()
+
+
+# ─── piqrypt_tool decorator ───────────────────────────────────────────────────
 
 def piqrypt_tool(
     tool_name: Optional[str] = None,
@@ -411,34 +410,39 @@ def piqrypt_tool(
 ):
     """Decorator: wrap any LangChain tool function with PiQrypt proof."""
     def decorator(func):
-        _key, _id = _resolve_identity(identity_file, private_key, agent_id)
+        _key, _pub, _id, _store = _runtime.resolve_identity(
+            identity_file=identity_file,
+            private_key=private_key,
+            agent_id=agent_id,
+        )
+        _chain = _runtime.get_chain(_id, _store, _key, _pub)
         _name = tool_name or func.__name__
 
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
             try:
                 result = func(*args, **kwargs)
-                aiss.store_event(aiss.stamp_event(_key, _id, {
+                _chain.stamp({
                     "event_type": "tool_complete",
                     "tool": _name,
                     "args_hash": _h(args),
                     "result_hash": _h(result),
                     "aiss_profile": "AISS-1",
-                }))
+                })
                 return result
             except Exception as e:
-                aiss.store_event(aiss.stamp_event(_key, _id, {
+                _chain.stamp({
                     "event_type": "tool_error",
                     "tool": _name,
                     "error_hash": _h(str(e)),
                     "aiss_profile": "AISS-1",
-                }))
+                })
                 raise
         return wrapper
     return decorator
 
 
-# ─── stamp_chain decorator (inchangé) ────────────────────────────────────────
+# ─── stamp_chain decorator ────────────────────────────────────────────────────
 
 def stamp_chain(
     chain_name: str,
@@ -449,33 +453,66 @@ def stamp_chain(
 ):
     """Decorator: stamp any chain invocation with PiQrypt proof."""
     def decorator(func):
-        _key, _id = _resolve_identity(identity_file, private_key, agent_id)
+        _key, _pub, _id, _store = _runtime.resolve_identity(
+            identity_file=identity_file,
+            private_key=private_key,
+            agent_id=agent_id,
+        )
+        _chain = _runtime.get_chain(_id, _store, _key, _pub)
 
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
-            aiss.store_event(aiss.stamp_event(_key, _id, {
+            _chain.stamp({
                 "event_type": "chain_start",
                 "chain": chain_name,
                 "args_hash": _h(args),
                 "aiss_profile": "AISS-1",
-            }))
+            })
             result = func(*args, **kwargs)
-            aiss.store_event(aiss.stamp_event(_key, _id, {
+            _chain.stamp({
                 "event_type": "chain_executed",
                 "chain": chain_name,
                 "result_hash": _h(result),
                 "aiss_profile": "AISS-1",
-            }))
+            })
             return result
         return wrapper
     return decorator
 
 
-# ─── Convenience export (inchangé) ───────────────────────────────────────────
+# ─── Helpers ──────────────────────────────────────────────────────────────────
 
-def export_audit(output_path: str = "langchain-audit.json") -> str:
-    """Export full audit trail for this session."""
-    aiss.export_audit_chain(output_path)
+def _find_chain_by_agent_id(agent_id: str) -> "_runtime.Chain":
+    chains = _runtime._all_chains()
+    for (aid, _), chain in chains.items():
+        if aid == agent_id:
+            return chain
+    raise ValueError(f"No active chain for agent_id='{agent_id}'")
+
+
+# ─── Convenience export ───────────────────────────────────────────────────────
+
+def export_audit(output_path: str = "langchain-audit.json", agent_id: Optional[str] = None) -> str:
+    """
+    Export full audit trail for this session.
+
+    agent_id: select a specific agent when multiple chains are active.
+              Omit to use the only active chain; raises if there are none or several.
+    """
+    chains = _runtime._all_chains()
+    if agent_id is not None:
+        chain = _find_chain_by_agent_id(agent_id)
+    elif len(chains) == 0:
+        raise RuntimeError(
+            "No active chain in this process. Create a PiQryptCallbackHandler first."
+        )
+    elif len(chains) > 1:
+        raise RuntimeError(
+            f"Multiple active chains ({len(chains)}). Pass agent_id=... to select one."
+        )
+    else:
+        chain = next(iter(chains.values()))
+    chain.export(output_path)
     return output_path
 
 
