@@ -205,7 +205,9 @@ def _setup_autogen_mock():
     sys.modules["autogen"] = mod
     return AssistantAgent, UserProxyAgent, GroupChat, GroupChatManager
 
-_setup_langchain_mock()
+import importlib.util as _ilu
+if _ilu.find_spec("langchain") is None:  # never shadow a real langchain install
+    _setup_langchain_mock()
 _setup_crewai_mock()
 _setup_autogen_mock()
 
