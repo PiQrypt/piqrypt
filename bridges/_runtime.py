@@ -26,7 +26,8 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 try:
-    import piqrypt as _pq
+    import aiss as _pq
+    from aiss.exports import export_audit_chain_to_file as _export_to_file
 except ImportError:
     raise ImportError("piqrypt is required. Install with: pip install piqrypt")
 
@@ -220,6 +221,5 @@ class Chain:
         with self._lock:
             identity = _pq.export_identity(self._agent_id, self._public_key)
             events = _pq.load_events(agent_id=self._agent_id, agent_name=self._store_name)
-            from aiss.exports import export_audit_chain_to_file
-            export_audit_chain_to_file(events, identity, path)
+            _export_to_file(events, identity, path)
             return path
