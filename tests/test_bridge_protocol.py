@@ -116,46 +116,6 @@ def _setup_aiss_mock():
 
 # ── Mock frameworks externes ──────────────────────────────────────────────────
 
-def _setup_langchain_mock():
-    lc = types.ModuleType("langchain")
-    agents = types.ModuleType("langchain.agents")
-    callbacks = types.ModuleType("langchain.callbacks.base")
-    schema = types.ModuleType("langchain.schema")
-
-    class BaseCallbackHandler:
-        def on_llm_start(self, *a, **kw): pass
-        def on_llm_end(self, *a, **kw): pass
-        def on_llm_error(self, *a, **kw): pass
-        def on_chain_start(self, *a, **kw): pass
-        def on_chain_end(self, *a, **kw): pass
-        def on_chain_error(self, *a, **kw): pass
-        def on_tool_start(self, *a, **kw): pass
-        def on_tool_end(self, *a, **kw): pass
-        def on_tool_error(self, *a, **kw): pass
-        def on_agent_action(self, *a, **kw): pass
-        def on_agent_finish(self, *a, **kw): pass
-
-    class AgentExecutor:
-        def __init__(self, **kw): self.callbacks = kw.get("callbacks", [])
-        def invoke(self, inp, **kw): return {"output": "mock"}
-        def run(self, inp, **kw): return "mock"
-
-    class LLMResult:
-        def __init__(self): self.generations = [[MagicMock(text="mock")]]
-
-    callbacks.BaseCallbackHandler = BaseCallbackHandler
-    agents.AgentExecutor = AgentExecutor
-    schema.LLMResult = LLMResult
-    lc.agents = agents
-    sys.modules.update({
-        "langchain": lc,
-        "langchain.agents": agents,
-        "langchain.callbacks": types.ModuleType("langchain.callbacks"),
-        "langchain.callbacks.base": callbacks,
-        "langchain.schema": schema,
-    })
-    return BaseCallbackHandler, AgentExecutor, LLMResult
-
 def _setup_crewai_mock():
     mod = types.ModuleType("crewai")
     class Agent:
@@ -205,9 +165,6 @@ def _setup_autogen_mock():
     sys.modules["autogen"] = mod
     return AssistantAgent, UserProxyAgent, GroupChat, GroupChatManager
 
-import importlib.util as _ilu
-if _ilu.find_spec("langchain") is None:  # never shadow a real langchain install
-    _setup_langchain_mock()
 _setup_crewai_mock()
 _setup_autogen_mock()
 
