@@ -229,15 +229,17 @@ def _setup_master_key(passphrase: str) -> bytes:
     passphrase_key = _derive_key_from_passphrase(passphrase, salt)
     encrypted_master = _aes_gcm_encrypt(passphrase_key, master_key)
     blob = salt + encrypted_master
-    MASTER_KEY_FILE.write_bytes(blob)
-    MASTER_KEY_FILE.chmod(0o600)
+    _statefile.atomic_write_bytes(MASTER_KEY_FILE, blob, mode=0o600)
     logger.info("Master key created and encrypted")
     return master_key
 
 
 def _load_master_key(passphrase: str) -> bytes:
     if not MASTER_KEY_FILE.exists():
-        return _setup_master_key(passphrase)
+        # Two first-time unlocks must not create two different keys.
+        with _statefile.locked(MASTER_KEY_FILE):
+            if not MASTER_KEY_FILE.exists():
+                return _setup_master_key(passphrase)
     blob = MASTER_KEY_FILE.read_bytes()
     if len(blob) < SALT_SIZE:
         raise MemoryCorruptedError("Master key file corrupted")
