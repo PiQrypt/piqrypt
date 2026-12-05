@@ -99,6 +99,7 @@ Repository    = "https://github.com/piqrypt/piqrypt"
 where   = ["."]
 include = [
     "piqrypt",
+    "piqrypt.bridges",
     "aiss*",
     "cli*",
     "vigil*",
