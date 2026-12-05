@@ -22,7 +22,7 @@ Compatibility:
     ROS2 Humble, Iron, Jazzy (rclpy >= 3.3)
 
 Usage:
-    from piqrypt_ros import AuditedNode, AuditedLifecycleNode, stamp_callback
+    from piqrypt.bridges.ros import AuditedNode, stamp_callback
 
     class MyRobot(AuditedNode):
         def __init__(self):

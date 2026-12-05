@@ -689,28 +689,28 @@ body::before{
     <div class="wiz-pane" id="wp2">
       <div class="bridge-cat-title">LLM Multi-Agent Frameworks</div>
       <div class="bridge-grid">
-        <div class="bridge-card sel" onclick="selBridge('crewai',this)"><div class="bridge-logo"></div><div class="bridge-name">CrewAI</div><div class="bridge-pip">piqrypt-crewai</div></div>
-        <div class="bridge-card" onclick="selBridge('autogen',this)"><div class="bridge-logo"></div><div class="bridge-name">AutoGen</div><div class="bridge-pip">piqrypt-autogen</div></div>
-        <div class="bridge-card" onclick="selBridge('langchain',this)"><div class="bridge-logo"></div><div class="bridge-name">LangChain</div><div class="bridge-pip">piqrypt-langchain</div></div>
-        <div class="bridge-card" onclick="selBridge('ollama',this)"><div class="bridge-logo"></div><div class="bridge-name">Ollama</div><div class="bridge-pip">piqrypt-ollama</div></div>
+        <div class="bridge-card sel" onclick="selBridge('crewai',this)"><div class="bridge-logo"></div><div class="bridge-name">CrewAI (under revision)</div><div class="bridge-pip">piqrypt[crewai]</div></div>
+        <div class="bridge-card" onclick="selBridge('autogen',this)"><div class="bridge-logo"></div><div class="bridge-name">AutoGen (experimental)</div><div class="bridge-pip">piqrypt[autogen]</div></div>
+        <div class="bridge-card" onclick="selBridge('langchain',this)"><div class="bridge-logo"></div><div class="bridge-name">LangChain</div><div class="bridge-pip">piqrypt[langchain]</div></div>
+        <div class="bridge-card" onclick="selBridge('ollama',this)"><div class="bridge-logo"></div><div class="bridge-name">Ollama (under revision)</div><div class="bridge-pip">piqrypt[ollama]</div></div>
       </div>
       <div class="bridge-cat-title">Interfaces & Protocoles</div>
       <div class="bridge-grid">
-        <div class="bridge-card" onclick="selBridge('mcp',this)"><div class="bridge-logo">⚡</div><div class="bridge-name">MCP</div><div class="bridge-pip">piqrypt-mcp</div></div>
-        <div class="bridge-card" onclick="selBridge('openclaw',this)"><div class="bridge-logo"></div><div class="bridge-name">OpenClaw</div><div class="bridge-pip">piqrypt-openclaw</div></div>
-        <div class="bridge-card" onclick="selBridge('session',this)"><div class="bridge-logo"></div><div class="bridge-name">Session</div><div class="bridge-pip">piqrypt-session</div></div>
+        <div class="bridge-card" onclick="selBridge('mcp',this)"><div class="bridge-logo">⚡</div><div class="bridge-name">MCP</div><div class="bridge-pip">piqrypt[mcp]</div></div>
+        <div class="bridge-card" onclick="selBridge('openclaw',this)"><div class="bridge-logo"></div><div class="bridge-name">OpenClaw (under revision)</div><div class="bridge-pip">piqrypt[openclaw]</div></div>
+        <div class="bridge-card" onclick="selBridge('session',this)"><div class="bridge-logo"></div><div class="bridge-name">Session (under revision)</div><div class="bridge-pip">piqrypt[session]</div></div>
       </div>
       <div class="bridge-cat-title">Edge & Robotique</div>
       <div class="bridge-grid">
-        <div class="bridge-card" onclick="selBridge('ros',this)"><div class="bridge-logo"></div><div class="bridge-name">ROS2</div><div class="bridge-pip">piqrypt-ros</div></div>
-        <div class="bridge-card" onclick="selBridge('rpi',this)"><div class="bridge-logo"></div><div class="bridge-name">Raspberry Pi</div><div class="bridge-pip">piqrypt-rpi</div></div>
+        <div class="bridge-card" onclick="selBridge('ros',this)"><div class="bridge-logo"></div><div class="bridge-name">ROS2 (experimental)</div><div class="bridge-pip">piqrypt[ros]</div></div>
+        <div class="bridge-card" onclick="selBridge('rpi',this)"><div class="bridge-logo"></div><div class="bridge-name">Raspberry Pi (experimental)</div><div class="bridge-pip">piqrypt[rpi]</div></div>
       </div>
     </div>
     <div class="wiz-pane" id="wp3">
       <div style="margin-bottom:14px">
         <div class="flabel">Install Command</div>
         <div style="background:var(--s2);border:1px solid var(--b1);border-radius:var(--r);padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <span id="install-cmd" style="font-family:var(--mono);font-size:11px;color:var(--ac)">pip install piqrypt piqrypt-crewai</span>
+          <span id="install-cmd" style="font-family:var(--mono);font-size:11px;color:var(--ac)">pip install "piqrypt[crewai]"</span>
           <button class="copy-btn" onclick="copyInstall()">COPY</button>
         </div>
       </div>
@@ -1392,55 +1392,55 @@ function updateSnippet(){
   const name=(document.getElementById('w-name').value||'my_agent').replace(/[^a-z0-9_]/gi,'_');
   const bm={
     crewai:{
-      pkg:'piqrypt-crewai',
-      imp:'from piqrypt_crewai import AuditedAgent, AuditedCrew',
+      pkg:'piqrypt[crewai]',
+      imp:'from piqrypt.bridges.crewai import AuditedAgent, AuditedCrew',
       body:`agent = AuditedAgent(\n    role=<span class="snippet-str">"${name}"</span>,\n    goal=<span class="snippet-str">"..."</span>,\n    backstory=<span class="snippet-str">"..."</span>,\n    identity_file=<span class="snippet-str">"${name}.json"</span>\n)\ncrew = AuditedCrew(agents=[agent], tasks=[...])\nresult = crew.kickoff()`
     },
     autogen:{
-      pkg:'piqrypt-autogen',
-      imp:'from piqrypt_autogen import AuditedAssistant, AuditedUserProxy',
+      pkg:'piqrypt[autogen]',
+      imp:'from piqrypt.bridges.autogen import AuditedAssistant, AuditedUserProxy',
       body:`assistant = AuditedAssistant(\n    name=<span class="snippet-str">"${name}"</span>,\n    llm_config={<span class="snippet-str">"model"</span>: <span class="snippet-str">"gpt-4o"</span>},\n    identity_file=<span class="snippet-str">"${name}.json"</span>\n)\nuser_proxy = AuditedUserProxy(\n    name=<span class="snippet-str">"user_proxy"</span>,\n    human_input_mode=<span class="snippet-str">"NEVER"</span>\n)\nuser_proxy.initiate_chat(assistant, message=<span class="snippet-str">"..."</span>)`
     },
     langchain:{
-      pkg:'piqrypt-langchain',
-      imp:'from piqrypt_langchain import PiQryptCallbackHandler',
+      pkg:'piqrypt[langchain]',
+      imp:'from piqrypt.bridges.langchain import PiQryptCallbackHandler',
       body:`handler = PiQryptCallbackHandler(\n    identity_file=<span class="snippet-str">"${name}.json"</span>\n)\n<span class="snippet-cm"># Attach to any LangChain component</span>\nllm = ChatOpenAI(callbacks=[handler])\nagent = AgentExecutor(agent=agent, tools=tools, callbacks=[handler])`
     },
     ollama:{
-      pkg:'piqrypt-ollama',
-      imp:'from piqrypt_ollama import AuditedOllama',
+      pkg:'piqrypt[ollama]',
+      imp:'from piqrypt.bridges.ollama import AuditedOllama',
       body:`agent = AuditedOllama(\n    model=<span class="snippet-str">"llama3"</span>,\n    identity_file=<span class="snippet-str">"${name}.json"</span>\n)\nresponse = agent.chat(messages=[{<span class="snippet-str">"role"</span>: <span class="snippet-str">"user"</span>, <span class="snippet-str">"content"</span>: <span class="snippet-str">"..."</span>}])`
     },
     mcp:{
-      pkg:'piqrypt-mcp',
-      imp:'from piqrypt_mcp import PiQryptMCPServer',
-      body:`server = PiQryptMCPServer(\n    name=<span class="snippet-str">"${name}"</span>,\n    identity_file=<span class="snippet-str">"${name}.json"</span>\n)\nserver.run()`
+      pkg:'piqrypt[mcp]',
+      imp:'from piqrypt.bridges.mcp import AuditedMCPClient',
+      body:`<span class="snippet-kw">class</span> MyClient(AuditedMCPClient):\n    <span class="snippet-kw">async def</span> _do_call_tool(self, tool_name, arguments):\n        <span class="snippet-cm"># call your own MCP session here and return its result</span>\n        <span class="snippet-kw">return await</span> my_session.call_tool(tool_name, arguments)\n\nclient = MyClient(agent_name=<span class="snippet-str">"${name}"</span>)\n<span class="snippet-cm"># The class records calls; it does not open an MCP connection itself.</span>`
     },
     openclaw:{
-      pkg:'piqrypt-openclaw',
-      imp:'from piqrypt_openclaw import AuditableOpenClaw',
+      pkg:'piqrypt[openclaw]',
+      imp:'from piqrypt.bridges.openclaw import AuditableOpenClaw',
       body:`from openclaw import Agent\nbase_agent = Agent(config)\nagent = AuditableOpenClaw(\n    base_agent,\n    identity_file=<span class="snippet-str">"${name}.json"</span>\n)\nresult = agent.execute_task(task)`
     },
     session:{
-      pkg:'piqrypt-session',
-      imp:'from piqrypt_session import AgentSession',
+      pkg:'piqrypt[session]',
+      imp:'from piqrypt.bridges.session import AgentSession',
       body:`session = AgentSession([\n    {<span class="snippet-str">"name"</span>: <span class="snippet-str">"${name}"</span>,     <span class="snippet-str">"identity_file"</span>: <span class="snippet-str">"${name}.json"</span>},\n    {<span class="snippet-str">"name"</span>: <span class="snippet-str">"agent_2"</span>, <span class="snippet-str">"identity_file"</span>: <span class="snippet-str">"agent_2.json"</span>},\n])\nsession.start()\nsession.stamp(<span class="snippet-str">"${name}"</span>, <span class="snippet-str">"action"</span>, {<span class="snippet-str">"key"</span>: <span class="snippet-str">"value"</span>}, peer=<span class="snippet-str">"agent_2"</span>)\nsession.end()`
     },
     ros:{
-      pkg:'piqrypt-ros',
-      imp:'from piqrypt_ros import AuditedNode',
-      body:`node = AuditedNode(\n    node_name=<span class="snippet-str">"${name}"</span>,\n    identity_file=<span class="snippet-str">"${name}.json"</span>\n)\nnode.spin()`
+      pkg:'piqrypt[ros]',
+      imp:'from piqrypt.bridges.ros import AuditedNode',
+      body:`import rclpy\nrclpy.init()\nnode = AuditedNode(\n    node_name=<span class="snippet-str">"${name}"</span>,\n    identity_file=<span class="snippet-str">"${name}.json"</span>\n)\nrclpy.spin(node)`
     },
     rpi:{
-      pkg:'piqrypt-rpi',
-      imp:'from piqrypt_rpi import AuditedPiAgent',
-      body:`agent = AuditedPiAgent(\n    name=<span class="snippet-str">"${name}"</span>,\n    identity_file=<span class="snippet-str">"${name}.json"</span>\n)\nagent.run()`
+      pkg:'piqrypt[rpi]',
+      imp:'from piqrypt.bridges.rpi import AuditedPiAgent',
+      body:`agent = AuditedPiAgent(\n    name=<span class="snippet-str">"${name}"</span>,\n    identity_file=<span class="snippet-str">"${name}.json"</span>\n)\nagent.stamp_sensor(<span class="snippet-str">"temperature"</span>, 23.4, <span class="snippet-str">"C"</span>)`
     }
   };
   const b=bm[wizBridge]||bm.crewai;
   // Mise à jour commande pip — utilise les extras piqrypt[bridge] si disponible
   const pipExtra = wizBridge==='session'?'session':wizBridge==='mcp'?'mcp':wizBridge;
-  document.getElementById('install-cmd').textContent=`pip install piqrypt[${pipExtra}]`;
+  document.getElementById('install-cmd').textContent=`pip install "piqrypt[${pipExtra}]"`;
   document.getElementById('identity-path').textContent=`~/.piqrypt/agents/${name}/`;
   document.getElementById('code-snippet').innerHTML=
     `<span class="snippet-cm"># Auto-generated by Vigil · PiQrypt v1.11.2</span>\n`+
@@ -1610,13 +1610,13 @@ function _showWelcome(){
 
   var bridges=[
     {id:'langchain', name:'LangChain', icon:'🔗'},
-    {id:'crewai',    name:'CrewAI',    icon:'🤖'},
-    {id:'autogen',   name:'AutoGen',   icon:'🤝'},
-    {id:'ollama',    name:'Ollama',    icon:'🦙'},
+    {id:'crewai',    name:'CrewAI (under revision)',    icon:'🤖'},
+    {id:'autogen',   name:'AutoGen (experimental)',   icon:'🤝'},
+    {id:'ollama',    name:'Ollama (under revision)',    icon:'🦙'},
     {id:'mcp',       name:'MCP',       icon:'⚡'},
-    {id:'openclaw',  name:'OpenClaw',  icon:'🦞'},
-    {id:'session',   name:'Session',   icon:'💬'},
-    {id:'ros',       name:'ROS2',      icon:'⚙️'},
+    {id:'openclaw',  name:'OpenClaw (under revision)',  icon:'🦞'},
+    {id:'session',   name:'Session (under revision)',   icon:'💬'},
+    {id:'ros',       name:'ROS2 (experimental)',      icon:'⚙️'},
   ];
 
   var demos=[

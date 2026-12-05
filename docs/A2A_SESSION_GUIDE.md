@@ -256,27 +256,17 @@ session.end()
 
 **Single agent chain (Free+):**
 ```python
-# export_chain_json n'existe pas — utiliser aiss.export_audit_chain()
 import aiss
 
-audit = aiss.export_audit_chain(planner_id)
-# → dict avec events, signatures, previous_hash, etc.
+identity = aiss.export_identity(planner_id, planner_pub)
+events = aiss.load_events(agent_id=planner_id, agent_name="planner")
+audit = aiss.export_audit_chain(identity, events)
+# → dict with events, signatures, previous_hash, chain hash, etc.
 ```
 
 **Certified .pqz archive (Pro+):**
-```python
-# Pseudo-code — API certify_agent planifiée
-# API actuelle : aiss.create_archive() / aiss.validate_and_certify()
-from aiss.certification import certify_agent
-
-archive = certify_agent(
-    agent_id=planner_id,
-    private_key=planner_key,
-    include_tsa=True      # RFC 3161 trusted timestamp (Pro+)
-)
-# → writes planner_id.pqz
-# → verifiable without access to the original infrastructure
-```
+A one-call `certify_agent` function is not available in this release. Use the CLI below to
+create and verify the archive.
 
 **CLI:**
 ```bash

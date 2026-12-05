@@ -7,7 +7,7 @@ piqrypt-rpi — PiQrypt bridge for Raspberry Pi  v1.1.0
 
 BridgeProtocol intégré :
     - Injection mémoire au démarrage
-    - Gate TrustGate sur stamp_actuator() et stamp_decision()
+    - Crochet TrustGate sur stamp_actuator() et stamp_decision() (ne bloque aucune action dans cette version)
       (actions physiques irréversibles)
     - stamp_sensor() et stamp_system_metrics() sans gate (lectures)
     - Delta mémoire après chaque action gated
@@ -148,7 +148,7 @@ class AuditedPiAgent(BridgeProtocol):
 
     v1.1.0 — BridgeProtocol intégré :
         - Injection mémoire au démarrage
-        - Gate TrustGate sur stamp_actuator() et stamp_decision()
+        - Crochet TrustGate sur stamp_actuator() et stamp_decision() (ne bloque aucune action dans cette version)
         - stamp_sensor() et stamp_system_metrics() sans gate (lectures)
     """
 
@@ -270,7 +270,7 @@ class AuditedPiAgent(BridgeProtocol):
     def stamp_actuator(self, actuator_name: str, state: str,
                        metadata: Optional[Dict] = None) -> Dict:
         """
-        Stamp physical actuator command — gate TrustGate avant action.
+        Stamp physical actuator command — crochet TrustGate avant action (ne bloque aucune action dans cette version).
         Actions physiques irréversibles : relay, motor, valve, etc.
         """
         if self._enable_gate and _BRIDGE_PROTOCOL_AVAILABLE:
@@ -303,7 +303,7 @@ class AuditedPiAgent(BridgeProtocol):
 
     def stamp_decision(self, decision: str, context: Optional[Dict] = None) -> Dict:
         """
-        Stamp AI decision — gate TrustGate avant exécution.
+        Stamp AI decision — crochet TrustGate avant exécution (ne bloque aucune action dans cette version).
         Décisions qui engagent une action physique.
         """
         if self._enable_gate and _BRIDGE_PROTOCOL_AVAILABLE:

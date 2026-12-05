@@ -25,7 +25,7 @@ License validation is **local-first** — no internet required after activation.
 - ✅ Audit export (.pqz memory format)
 - ✅ Full CLI access
 - ✅ A2A handshake (Ed25519 co-signed)
-- ✅ All 9 framework bridges (LangChain, CrewAI, AutoGen, OpenClaw, Session, MCP, Ollama, ROS2, RPi)
+- ✅ All framework bridges (LangChain, CrewAI, AutoGen, OpenClaw, Session, MCP, Ollama, ROS2, RPi)
 - ✅ Vigil — read-only (dashboard view)
 - ⚠️ TrustGate - demo mode (real policy engine and approval queue with demo operators; the queue and journal are reset at each start)
 
@@ -170,7 +170,7 @@ After the trial has expired, the server records that it was already used. Runnin
 | **AISS-1** | | | | | |
 | Ed25519 · chains · fork · anti-replay | ✅ | ✅ | ✅ | ✅ | ✅ |
 | A2A handshake | ✅ | ✅ | ✅ | ✅ | ✅ |
-| All 9 framework bridges | ✅ | ✅ | ✅ | ✅ | ✅ |
+| All framework bridges | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **AISS-2** | | | | | |
 | Dilithium3 (post-quantum) | — | ✅ | ✅ | ✅ | ✅ |
 | Hybrid signatures Ed25519 + Dilithium3 | — | ✅ | ✅ | ✅ | ✅ |
@@ -353,7 +353,7 @@ piqrypt license activate <token>
 **Is there a free trial of Pro?**
 Yes. Run `piqrypt trial start` — no email, no card. The trial lasts 30 days and gives the full Pro quota (50 agents, 500,000 events/month) and features, including local certified exports (`piqrypt export --certified`). PiQrypt external certifications (Simple, Timestamp, Post-quantum) are not available because the trial carries no certification credits. One trial per installation ID. See [30-day Pro trial](#30-day-pro-trial).
 
-**Les 9 bridges sont-ils gratuits ?**
+**Les bridges sont-ils gratuits ?**
 Oui. LangChain, CrewAI, AutoGen, OpenClaw, Session, MCP, Ollama, ROS2, RPi — tous MIT/Apache-2.0, disponibles sur tous les tiers.
 
 **AgentSession est-il gratuit ?**

@@ -12,10 +12,10 @@ v1.1.0 — BridgeProtocol intégré :
     - AgentMember charge sa mémoire au démarrage (on_session_start)
     - _handshake_pair consulte l'historique A2A avant chaque handshake
       (on_peer_contact) — "je me souviens de toi"
-    - stamp() avec peer passe par le gate TrustGate si activé
+    - stamp() avec peer appelle le crochet TrustGate si activé (ne bloque aucune action dans cette version)
 
 Usage:
-    from piqrypt_session import AgentSession
+    from piqrypt.bridges.session import AgentSession
 
     session = AgentSession([
         {"name": "analyst",  "identity_file": "analyst.json"},
@@ -177,7 +177,7 @@ class AgentSession:
         - Chaque AgentMember charge sa mémoire au démarrage
         - _handshake_pair consulte l'historique A2A partagé avant handshake
           → l'agent peut dire "je me souviens de toi, voici notre historique"
-        - stamp() avec peer passe par le gate TrustGate si activé
+        - stamp() avec peer appelle le crochet TrustGate si activé (ne bloque aucune action dans cette version)
 
     Usage:
         session = AgentSession([

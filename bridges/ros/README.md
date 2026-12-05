@@ -1,12 +1,14 @@
 # piqrypt-ros
 
+> **Status:** Experimental.
+
 **Cryptographic audit trail for ROS2 robotics agents.**
 
 [![PyPI](https://img.shields.io/pypi/v/piqrypt-ros)](https://pypi.org/project/piqrypt-ros/)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 [![PiQrypt](https://img.shields.io/badge/powered%20by-PiQrypt-00C8E0)](https://piqrypt.com)
 
-Every topic publication, service call, action, and timer tick — signed Ed25519,
+Every audited topic publication, subscription and service call — signed Ed25519,
 hash-chained, tamper-evident. Audit what your robots actually did, when, and why.
 
 ---
@@ -25,7 +27,7 @@ pip install piqrypt[ros]
 ```python
 import rclpy
 from geometry_msgs.msg import Twist
-from piqrypt_ros import AuditedNode
+from piqrypt.bridges.ros import AuditedNode
 
 rclpy.init()
 
@@ -49,16 +51,13 @@ node.export_audit("robot_audit.json")
 
 ## What gets stamped
 
-| Event | Stamped data |
-|-------|-------------|
-| `topic_publish` | topic, msg_hash, timestamp |
-| `topic_received` | topic, msg_hash, sender |
-| `service_call` | service name, request_hash |
-| `service_response` | response_hash, duration_ms |
-| `action_goal` | action name, goal_hash |
-| `action_result` | result_hash, success |
-| `timer_tick` | timer name, tick count |
-| `lifecycle_change` | from_state, to_state |
+| Event | When |
+|-------|------|
+| `ros2_node_init` | the node is created |
+| `ros2_publisher_created`, `ros2_subscription_created` | an audited publisher or subscription is created |
+| `ros2_publish` | each `publish()` on an audited publisher |
+| `ros2_message_received` | each message received by an audited subscription |
+| `ros2_service_call_start`, `ros2_service_call_complete` | each `call_service_audited()` |
 
 **Privacy:** message content is never stored — only SHA-256 hashes.
 
@@ -67,7 +66,7 @@ node.export_audit("robot_audit.json")
 ## AuditedNode
 
 ```python
-from piqrypt_ros import AuditedNode
+from piqrypt.bridges.ros import AuditedNode
 
 node = AuditedNode(
     "my_node",
@@ -85,17 +84,11 @@ def on_scan(msg):
     # process lidar scan
     pass
 
-sub = node.create_audited_subscription(LaserScan, "/scan", on_scan, 10)
+sub = node.create_audited_subscription(LaserScan, "/scan", 10, callback=on_scan)
 # Every received message stamped: topic, msg_hash
 
 # Audited service call
 response = node.call_service_audited("/compute_path", request)
-
-# Audited action
-result = node.send_action_audited("/navigate_to_pose", goal)
-
-# Audited timer
-node.create_audited_timer(0.1, my_control_loop)  # 10 Hz
 
 # Manual stamp — any custom event
 node.stamp("collision_detected", {
@@ -106,7 +99,6 @@ node.stamp("collision_detected", {
 # Inspection
 print(node.piqrypt_id)         # AGENT_...
 print(node.audit_event_count)  # 142
-print(node.last_event_hash)    # sha256...
 
 node.export_audit("audit.json")
 ```
@@ -114,7 +106,7 @@ node.export_audit("audit.json")
 ## @stamp_callback — audit any callback
 
 ```python
-from piqrypt_ros import stamp_callback
+from piqrypt.bridges.ros import stamp_callback
 
 @stamp_callback("lidar_processing", identity_file="~/.piqrypt/robot.json")
 def process_scan(msg: LaserScan) -> dict:
@@ -133,8 +125,8 @@ The key use case: an LLM agent (CrewAI, LangChain, AutoGen) sends a command
 to a ROS2 robot. Every handoff is cryptographically co-signed in both memories.
 
 ```python
-from piqrypt_ros import AuditedNode
-from piqrypt_session import AgentSession
+from piqrypt.bridges.ros import AuditedNode
+from piqrypt.bridges.session import AgentSession
 from geometry_msgs.msg import PoseStamped
 
 # Session: co-signs LLM ↔ ROS2 interactions
@@ -151,9 +143,10 @@ session.stamp("llm_planner", "navigation_goal_sent", {
     "map_id": "warehouse_floor_2",
 }, peer="ros2_robot")
 
-# ROS2 robot receives and executes
+# ROS2 robot receives and executes (send the goal with your own ROS action client)
 node = AuditedNode("robot", identity_file="~/.piqrypt/robot.json")
-result = node.send_action_audited("/navigate_to_pose", goal)
+result = my_navigate_to_pose(goal)
+node.stamp("navigation_goal_executed", {"goal_hash": sha256(json.dumps(goal))})
 
 # Execution result sent back to LLM — co-signed
 session.stamp("ros2_robot", "navigation_complete", {

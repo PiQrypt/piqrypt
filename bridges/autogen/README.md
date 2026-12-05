@@ -1,5 +1,7 @@
 # piqrypt-autogen
 
+> **Status:** Experimental.
+
 **Cryptographic audit trail for Microsoft AutoGen agents.**
 
 [![PyPI](https://img.shields.io/pypi/v/piqrypt-autogen)](https://pypi.org/project/piqrypt-autogen/)
@@ -26,7 +28,7 @@ pip install piqrypt[autogen]
 from autogen import AssistantAgent, UserProxyAgent
 
 # After
-from piqrypt_autogen import AuditedAssistant, AuditedUserProxy
+from piqrypt.bridges.autogen import AuditedAssistant, AuditedUserProxy
 
 assistant = AuditedAssistant(
     name="analyst",
@@ -66,8 +68,8 @@ user_proxy.initiate_chat(
 ## Multi-agent group chat
 
 ```python
-from piqrypt_autogen import AuditedAssistant, AuditedUserProxy, AuditedGroupChat
-import autogen
+from autogen import GroupChat
+from piqrypt.bridges.autogen import AuditedAssistant, AuditedUserProxy, AuditedGroupChat
 
 researcher = AuditedAssistant(
     name="researcher",
@@ -89,14 +91,19 @@ user_proxy = AuditedUserProxy(
     human_input_mode="TERMINATE",
 )
 
-# AuditedGroupChat: every turn stamped per agent
-group_chat = AuditedGroupChat(
+# AuditedGroupChat is a GroupChatManager: it records the start and end of the
+# group chat, and each audited agent records its own turns
+group_chat = GroupChat(
     agents=[researcher, analyst, user_proxy],
     messages=[],
     max_round=10,
 )
 
-manager = autogen.GroupChatManager(groupchat=group_chat, llm_config=llm_config)
+manager = AuditedGroupChat(
+    groupchat=group_chat,
+    llm_config=llm_config,
+    identity_file="~/.piqrypt/groupchat.json",
+)
 user_proxy.initiate_chat(manager, message="Build an investment thesis for AAPL")
 
 # Export per-agent audit trails
@@ -109,9 +116,9 @@ analyst.export_audit("analyst_audit.json")
 ## Cross-framework: AutoGen + CrewAI + Claude
 
 ```python
-from piqrypt_autogen import AuditedAssistant
-from piqrypt_crewai import AuditedAgent, AuditedCrew
-from piqrypt_session import AgentSession
+from piqrypt.bridges.autogen import AuditedAssistant
+from piqrypt.bridges.crewai import AuditedAgent, AuditedCrew
+from piqrypt.bridges.session import AgentSession
 
 # Cross-framework session
 session = AgentSession([
@@ -158,24 +165,17 @@ agent.audit_event_count   # int — total stamped events
 agent.last_event_hash     # str — sha256 of last event
 agent.export_audit(path)  # export this agent's memory
 
-# AuditedGroupChat
-chat.export_all_audits(prefix)  # export one file per agent
-
 # @stamp_reply — audit any reply function
-from piqrypt_autogen import stamp_reply
+from piqrypt.bridges.autogen import stamp_reply
 
-@stamp_reply("my_model", identity_file="~/.piqrypt/agent.json")
-def generate_reply(messages, **kwargs):
+@stamp_reply(identity_file="~/.piqrypt/agent.json")
+def generate_reply(messages=None, sender=None, **kwargs):
     return "My reply"
-
-# @stamp_conversation — audit a full conversation function
-from piqrypt_autogen import stamp_conversation
-
-@stamp_conversation("research_session", identity_file="~/.piqrypt/agent.json")
-def run_conversation(topic):
-    # ... your multi-turn logic
-    return result
 ```
+
+`stamp_conversation(messages, private_key, agent_id, conversation_id=None)` stamps a list of
+messages in one call. The TrustGate hook is present in the agents but does not block actions
+in this release.
 
 ---
 

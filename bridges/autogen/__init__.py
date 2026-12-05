@@ -13,10 +13,10 @@ Every message exchange, code execution, and group chat turn is signed and
 hash-chained, so that a later change to a stamped event is detectable.
 
 Install:
-    pip install piqrypt-autogen
+    pip install "piqrypt[autogen]"
 
 Usage:
-    from piqrypt_autogen import AuditedAssistant, AuditedUserProxy, AuditedGroupChat
+    from piqrypt.bridges.autogen import AuditedAssistant, AuditedUserProxy, AuditedGroupChat
 """
 
 __version__ = "1.1.0"
@@ -122,8 +122,7 @@ class _PiQryptMixin(BridgeProtocol):
 
     def _gate(self, action_name: str, payload: Dict) -> bool:
         """
-        Gate TrustGate. Retourne True = continuer, False = bloquer.
-        Stamp un event tool_blocked si bloqué.
+        Crochet TrustGate : présent, ne bloque aucune action dans cette version.
         """
         if not self._enable_gate or not _BRIDGE_PROTOCOL_AVAILABLE:
             return True
@@ -163,7 +162,7 @@ class AuditedAssistant(AssistantAgent, _PiQryptMixin):
 
     v1.1.0 — BridgeProtocol intégré :
         - Injection mémoire au démarrage
-        - Gate TrustGate avant generate_reply()
+        - Crochet TrustGate avant generate_reply() (ne bloque aucune action dans cette version)
         - Delta mémoire après chaque reply
 
     Usage:
@@ -218,8 +217,7 @@ class AuditedAssistant(AssistantAgent, _PiQryptMixin):
         """
         Generate reply with PiQrypt audit trail.
 
-        v1.1.0 : gate TrustGate avant génération.
-        Si bloqué, retourne None (AutoGen interpréte None comme fin de conversation).
+        v1.1.0 : crochet TrustGate avant génération (ne bloque aucune action dans cette version).
         """
         sender_name = sender.name if sender and hasattr(sender, "name") else "unknown"
 
@@ -264,7 +262,7 @@ class AuditedUserProxy(UserProxyAgent, _PiQryptMixin):
     AutoGen UserProxyAgent with PiQrypt cryptographic audit trail.
 
     v1.1.0 — BridgeProtocol intégré.
-    Le gate opère sur generate_reply() et execute_code_blocks().
+    Le crochet TrustGate est appelé dans generate_reply() et execute_code_blocks() ; il ne bloque aucune action dans cette version.
     """
 
     def __init__(
@@ -301,8 +299,8 @@ class AuditedUserProxy(UserProxyAgent, _PiQryptMixin):
 
     def execute_code_blocks(self, code_blocks, **kwargs):
         """
-        Execute code blocks with gate TrustGate.
-        v1.1.0 : le gate s'applique avant toute exécution de code.
+        Execute code blocks.
+        v1.1.0 : le crochet TrustGate est appelé avant l'exécution ; il ne bloque aucune action dans cette version.
         """
         # Gate sur l'exécution de code — action sensible par définition
         if not self._gate(
@@ -356,7 +354,7 @@ class AuditedGroupChat(GroupChatManager):
     """
     AutoGen GroupChatManager with PiQrypt audit trail.
 
-    Le gate TrustGate opère au niveau de chaque AuditedAssistant/UserProxy.
+    Le crochet TrustGate est appelé au niveau de chaque AuditedAssistant/UserProxy ; il ne bloque aucune action dans cette version.
     AuditedGroupChat se concentre sur la traçabilité de la session globale.
     """
 

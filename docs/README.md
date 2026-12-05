@@ -102,7 +102,7 @@ aiss.export_audit_chain("audit.json", certified=True)
 
 **References:** SOC2 • ISO 27001 • HIPAA • GDPR • SEC/FINRA • EU AI Act Art.14 • NIST AI RMF • ANSSI 2024
 
-**v1.7.1 — New:** TrustGate governance engine · AgentSession cross-framework sessions · 9 framework bridges (LangChain, CrewAI, AutoGen, OpenClaw, Session, MCP, Ollama, ROS2, RPi)
+**v1.7.1 — New:** TrustGate governance engine · AgentSession cross-framework sessions · framework bridges (LangChain, CrewAI, AutoGen, OpenClaw, Session, MCP, Ollama, ROS2, RPi)
 
 ---
 

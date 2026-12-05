@@ -16,7 +16,7 @@ Install:
     pip install piqrypt[mcp]
 
 Usage:
-    from piqrypt_mcp import AuditedMCPClient
+    from piqrypt.bridges.mcp import AuditedMCPClient
 """
 
 __version__ = "1.1.0"
@@ -54,7 +54,7 @@ class AuditedMCPClient(BridgeProtocol):
 
     v1.1.0 — BridgeProtocol intégré :
         - Injection mémoire au démarrage (__aenter__)
-        - Gate TrustGate avant call_tool()
+        - Crochet TrustGate avant call_tool() (ne bloque aucune action dans cette version)
         - read_resource() et get_prompt() : pas de gate (lecture seule)
 
     Usage:
@@ -135,9 +135,9 @@ class AuditedMCPClient(BridgeProtocol):
         """
         Call an MCP tool with PiQrypt audit trail.
 
-        v1.1.0 : gate TrustGate avant l'appel.
-        Les tool calls sont des actions — elles passent par le gate.
-        Lève RuntimeError si bloqué.
+        v1.1.0 : crochet TrustGate avant l'appel (ne bloque aucune action dans cette version).
+        Les tool calls passent par le crochet TrustGate (ne bloque aucune action dans cette version).
+        Le crochet TrustGate ne bloque aucune action dans cette version.
         """
         # ── Gate TrustGate ────────────────────────────────────────────────────
         if self._enable_gate and _BRIDGE_PROTOCOL_AVAILABLE:

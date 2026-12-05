@@ -1,5 +1,7 @@
 # piqrypt-mcp
 
+> **Status:** Checked at each release (since 1.11.3).
+
 **Cryptographic audit trail for Model Context Protocol (MCP).**
 
 [![PyPI](https://img.shields.io/pypi/v/piqrypt-mcp)](https://pypi.org/project/piqrypt-mcp/)
@@ -22,12 +24,30 @@ pip install piqrypt[mcp]
 
 ## Quickstart
 
-```python
-from piqrypt_mcp import AuditedMCPClient
+`AuditedMCPClient` records calls; it does not open an MCP connection itself.
+You provide the transport by subclassing it: `call_tool`, `read_resource` and
+`get_prompt` stamp the call and then run your `_do_call_tool`, `_do_read_resource`
+and `_do_get_prompt`. Without them, these raise `NotImplementedError`.
 
-client = AuditedMCPClient(
+```python
+from piqrypt.bridges.mcp import AuditedMCPClient
+
+
+class MyClient(AuditedMCPClient):
+    async def _do_call_tool(self, tool_name, arguments):
+        # call your own MCP session here and return its result
+        return await my_session.call_tool(tool_name, arguments)
+
+    async def _do_read_resource(self, uri):
+        return await my_session.read_resource(uri)
+
+    async def _do_get_prompt(self, name, arguments):
+        return await my_session.get_prompt(name, arguments)
+
+
+client = MyClient(
     server_url="http://localhost:8000",
-    identity_file="~/.piqrypt/my_agent.json",
+    identity_file="my_agent",
 )
 
 async with client:
@@ -43,6 +63,10 @@ async with client:
 client.export_audit("mcp_audit.json")
 ```
 
+`identity_file` is the name of a registered agent (or the path of a JSON file written by
+`piqrypt identity create --output`). Create the agent first:
+`piqrypt identity create --name my_agent`.
+
 ---
 
 ## What gets stamped
@@ -54,17 +78,17 @@ client.export_audit("mcp_audit.json")
 | `mcp_tool_error` | tool name, error type |
 | `mcp_resource_read` | `uri_hash`, `content_hash` |
 | `mcp_prompt_get` | prompt name, `args_hash`, `messages_hash` |
-| `mcp_session_start` | server_url hash, capabilities |
-| `mcp_session_end` | total calls, total_duration_ms |
+| `mcp_session_start` | server_url hash, memory_injected |
+| `mcp_session_end` | total calls |
 
 ---
 
 ## Cross-framework: MCP + LangChain
 
 ```python
-from piqrypt_mcp import AuditedMCPClient
-from piqrypt_langchain import PiQryptCallbackHandler
-from piqrypt_session import AgentSession
+from piqrypt.bridges.mcp import AuditedMCPClient
+from piqrypt.bridges.langchain import PiQryptCallbackHandler
+from piqrypt.bridges.session import AgentSession
 
 session = AgentSession([
     {"name": "langchain_agent", "identity_file": "~/.piqrypt/agent.json"},
@@ -76,8 +100,8 @@ session.start()
 handler = PiQryptCallbackHandler(identity_file="~/.piqrypt/agent.json")
 llm = ChatOpenAI(callbacks=[handler])
 
-# MCP client — tool-level audit
-mcp = AuditedMCPClient(identity_file="~/.piqrypt/mcp.json")
+# MCP client — tool-level audit (MyClient is the subclass defined above)
+mcp = MyClient(identity_file="~/.piqrypt/mcp.json")
 
 async with mcp:
     # Tool call result sent back to LangChain — co-signed

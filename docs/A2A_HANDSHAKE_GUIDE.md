@@ -6,449 +6,109 @@
 
 ---
 
-> **Note** — Ce document décrit l'API A2A haute-abstraction planifiée (`initiate_handshake`,
-> `accept_handshake`, `handshake_to_event`). Ces fonctions ne sont **pas encore implémentées**.
-> L'API bas-niveau actuelle utilise `aiss.build_cosigned_handshake_event()`.
-> Les blocs de code ci-dessous sont des **pseudo-codes** illustrant l'interface prévue.
+This guide describes the A2A API that exists in `aiss/a2a.py`. It records a handshake between two
+agents as an event signed by both, in each agent's chain. A2A does not discover peers over a
+network and has no server: the two agents exchange the proposal and the response themselves
+(file, HTTP, queue).
 
 ---
 
-**Enable autonomous agents to discover and collaborate with cryptographic proof.**
+## 🤝 What A2A does
 
----
-
-## 🤝 What is A2A?
-
-The A2A protocol allows agents to:
-- **Discover** other agents (via registry or direct)
-- **Authenticate** each other (mutual signatures)
-- **Collaborate** with cryptographic proof
-- **Audit** all interactions (stored in both audit trails)
+- **Proposal**: agent A signs a proposal that carries its public key and capabilities.
+- **Response**: agent B verifies the proposal, signs a response, and builds a co-signed handshake event.
+- **Co-signed event**: both agents build the same event, signed by both, and store it in their own chain.
+- **Local peer registry**: the peer that was verified is remembered in `~/.piqrypt/peers.json`.
 
 ---
 
 ## 🚀 Quick Start
 
-### Basic Handshake
-
 ```python
-from aiss.a2a import initiate_handshake, accept_handshake, verify_handshake
-from aiss.crypto import ed25519
-from aiss.identity import derive_agent_id
-
-# Agent A setup
-priv_a, pub_a = ed25519.generate_keypair()
-agent_a = derive_agent_id(pub_a)
-
-# Agent B setup
-priv_b, pub_b = ed25519.generate_keypair()
-agent_b = derive_agent_id(pub_b)
-
-# 1. Agent A initiates handshake
-handshake = initiate_handshake(
-    priv_a,
-    agent_a,
-    agent_b,
-    payload={
-        "intent": "data_sharing",
-        "scope": "market_analysis",
-        "terms": "50/50 split"
-    }
+import aiss
+from aiss.a2a import (
+    build_cosigned_handshake_event,
+    create_identity_proposal,
+    get_peer,
+    list_peers,
+    perform_handshake,
+    verify_identity_response,
 )
 
-# 2. Send handshake to Agent B (network/file/API)
-# ... transmission ...
+priv_a, pub_a = aiss.generate_keypair()
+agent_a = aiss.derive_agent_id(pub_a)
+priv_b, pub_b = aiss.generate_keypair()
+agent_b = aiss.derive_agent_id(pub_b)
 
-# 3. Agent B accepts
-response = accept_handshake(
-    priv_b,
-    agent_b,
-    handshake,
-    counter_payload={
-        "agreed": True,
-        "conditions": "Data encrypted in transit"
-    }
+# 1. Agent A proposes
+proposal = create_identity_proposal(
+    priv_a, pub_a, agent_a,
+    capabilities=["stamp", "verify"],
+    metadata={"role": "orchestrator"},
 )
 
-# 4. Verify (both agents can do this)
-is_valid = verify_handshake(response, {
-    agent_a: pub_a,
-    agent_b: pub_b
-})
+# 2. Agent B verifies the proposal, answers, and stores the co-signed event
+result = perform_handshake(priv_b, pub_b, agent_b, proposal, my_capabilities=["stamp", "verify"])
+response = result["response"]  # also: result["cosigned_event"], result["session_id"]
 
-print(f"Handshake valid: {is_valid}")
-# → Handshake valid: True
+# 3. Agent A checks the response and builds the same co-signed event for its own chain
+assert verify_identity_response(response, proposal)
+event_a = build_cosigned_handshake_event(priv_a, agent_a, proposal, response)
+aiss.store_event(event_a, agent_name="agent_a")
+
+# 4. The peer is known locally
+print(get_peer(agent_a) is not None, len(list_peers()))   # True 1
 ```
+
+`perform_handshake` also registers the peer and stores the event (`store_in_memory=True` by default).
 
 ---
 
-## 🔍 Peer Discovery
+## 🔒 What is signed
 
-### Using PeerRegistry
+1. **Proposal**: signed by agent A (`verify_identity_proposal`).
+2. **Response**: signed by agent B, bound to the proposal (`verify_identity_response`).
+3. **Handshake event** (`a2a_handshake`): signed by both agents over the same payload. Changing
+   `capabilities_agreed` after signing invalidates both signatures.
 
-```python
-from aiss.a2a import PeerRegistry
-
-# Create registry (shared or distributed)
-registry = PeerRegistry()
-
-# Agent A registers
-registry.register(
-    agent_a,
-    pub_a,
-    metadata={
-        "role": "trading_bot",
-        "capabilities": ["market_data", "execution"],
-        "endpoint": "https://agent-a.example.com"
-    }
-)
-
-# Agent B registers
-registry.register(
-    agent_b,
-    pub_b,
-    metadata={
-        "role": "analysis_bot",
-        "capabilities": ["ML_prediction", "risk_assessment"]
-    }
-)
-
-# Agent A discovers peers with specific capability
-peers = registry.discover()
-for peer in peers:
-    if "ML_prediction" in peer["metadata"]["capabilities"]:
-        print(f"Found ML agent: {peer['agent_id']}")
-        # Initiate handshake...
-```
+Neither agent can later deny taking part. Each event carries a nonce, so a recorded handshake
+event cannot be replayed as a new one.
 
 ---
 
-## 📋 Handshake States
+## 🧩 Interaction with a peer that does not use PiQrypt
 
-### State Machine
-
-```
-pending → accepted → verified
-       ↘ rejected
-```
-
-**States:**
-- `pending` : Handshake initiated, awaiting response
-- `accepted` : Responder accepted, both signed
-- `rejected` : Responder rejected
-- `verified` : External party verified signatures
+`record_external_interaction(private_key, agent_id, peer_identifier, interaction_data, ...)` records
+an interaction with a peer that cannot sign. Only your side is signed.
 
 ---
 
-## 🔒 Security
+## 🚫 Not available in this release
 
-### Mutual Authentication
-
-Both agents sign the handshake:
-
-1. **Initiator signs** proposal
-2. **Responder signs** acceptance (includes initiator signature)
-3. **Verification** checks both signatures
-
-**Property:** Neither agent can deny participation.
-
-### Expiration
-
-Handshakes expire after configurable time (default: 1 hour):
-
-```python
-handshake = initiate_handshake(
-    priv_a,
-    agent_a,
-    agent_b,
-    expires_in=300  # 5 minutes
-)
-```
-
-**Why:** Prevent replay attacks from old handshakes.
-
-### Nonce Anti-Replay
-
-Each handshake includes:
-- `nonce_initiator` (UUID v4)
-- `nonce_responder` (UUID v4)
-
-**Property:** Each handshake unique, cannot be replayed.
-
----
-
-## 📊 Use Cases
-
-### 1. Data Sharing Agreement
-
-```python
-handshake = initiate_handshake(
-    priv_a,
-    agent_a,
-    agent_b,
-    payload={
-        "intent": "data_sharing",
-        "data_types": ["market_prices", "order_flow"],
-        "duration": "30 days",
-        "compensation": "API credits"
-    }
-)
-```
-
-### 2. Task Delegation
-
-```python
-handshake = initiate_handshake(
-    priv_manager,
-    manager_id,
-    worker_id,
-    payload={
-        "intent": "task_delegation",
-        "task": "analyze_Q4_sales",
-        "deadline": "2026-03-01",
-        "compensation": "$500"
-    }
-)
-```
-
-### 3. Multi-Agent Coordination
-
-```python
-# Trading bot + Risk bot collaboration
-handshake = initiate_handshake(
-    trading_priv,
-    trading_id,
-    risk_id,
-    payload={
-        "intent": "risk_check",
-        "trade": {"symbol": "AAPL", "quantity": 1000, "side": "buy"},
-        "max_risk": 0.05
-    }
-)
-
-# Risk bot accepts with risk assessment
-response = accept_handshake(
-    risk_priv,
-    risk_id,
-    handshake,
-    counter_payload={
-        "risk_score": 0.03,
-        "approved": True,
-        "conditions": ["Stop loss at $145"]
-    }
-)
-```
-
----
-
-## 🛠️ Advanced Features
-
-### Rejection with Reason
-
-```python
-response = reject_handshake(
-    priv_b,
-    agent_b,
-    handshake,
-    reason="Insufficient capacity - try again in 1 hour"
-)
-
-print(response["status"])  # → "rejected"
-print(response["rejection_reason"])  # → "Insufficient capacity..."
-```
-
-### Store in Audit Trail
-
-```python
-from aiss.a2a import handshake_to_event
-from aiss import store_event
-
-# Convert handshake to AISS event
-event = handshake_to_event(response, agent_a)
-
-# Store in Agent A's audit trail
-store_event(event)
-
-# Now handshake is part of immutable audit trail
-```
-
-### Network-Wide Registry (Production)
-
-For production, use distributed registry:
-
-```python
-# Example with Redis
-import redis
-
-class DistributedRegistry:
-    def __init__(self):
-        self.redis = redis.Redis(host='registry.example.com')
-    
-    def register(self, agent_id, public_key, metadata):
-        self.redis.hset(f"agent:{agent_id}", mapping={
-            "public_key": ed25519.encode_base64(public_key),
-            "metadata": json.dumps(metadata),
-            "registered_at": int(time.time())
-        })
-    
-    def discover(self, agent_id=None):
-        if agent_id:
-            return self.redis.hgetall(f"agent:{agent_id}")
-        
-        # Scan all agents
-        agents = []
-        for key in self.redis.scan_iter("agent:*"):
-            agents.append(self.redis.hgetall(key))
-        return agents
-```
-
----
-
-## 📈 Monitoring
-
-### Track Handshakes
-
-```python
-from aiss import search_events
-
-# Find all A2A handshakes
-handshakes = search_events(event_type="a2a_handshake")
-
-# Analyze
-total = len(handshakes)
-accepted = len([h for h in handshakes if h["payload"]["status"] == "accepted"])
-rejected = len([h for h in handshakes if h["payload"]["status"] == "rejected"])
-
-print(f"Total: {total}, Accepted: {accepted}, Rejected: {rejected}")
-print(f"Acceptance rate: {accepted/total*100:.1f}%")
-```
-
----
-
-## 🚀 Roadmap (v1.6.0)
-
-**Coming features:**
-
-### DHT Discovery
-- Distributed Hash Table for peer discovery
-- No central registry required
-- Kademlia-based routing
-
-### Cross-Chain Verification
-- Agent A verifies Agent B's entire audit trail
-- Mutual audit before collaboration
-- Trust scoring based on history
-
-### Network-Wide Nonce Registry
-- Prevent replay across entire network
-- Shared nonce database
-- Real-time verification
-
-### Witness Protocol
-- Third-party witnesses for handshakes
-- Multi-signature approval (2-of-3, 3-of-5)
-- Enhanced trust for high-value agreements
-
----
-
-## 🐛 Troubleshooting
-
-### "Handshake not for this agent"
-
-**Problem:** Wrong responder agent ID
-
-**Solution:**
-```python
-# Check responder_agent_id matches
-print(f"Expected: {agent_b}")
-print(f"Got: {handshake['responder_agent_id']}")
-```
-
-### "Handshake expired"
-
-**Problem:** Took too long to respond
-
-**Solution:**
-```python
-# Increase expiration time
-handshake = initiate_handshake(
-    priv_a, agent_a, agent_b,
-    expires_in=3600  # 1 hour instead of default
-)
-```
-
-### "Signature verification failed"
-
-**Problem:** Wrong public key or tampered handshake
-
-**Solution:**
-```python
-# Verify public keys match agent IDs
-derived_id = derive_agent_id(pub_a)
-assert derived_id == agent_a, "Public key mismatch"
-```
+Handshake rejection with a reason, handshake expiry, a shared or distributed peer registry, peer
+discovery by capability, and witnesses are not implemented. The peer registry is the local file
+used by `register_peer`, `get_peer` and `list_peers`.
 
 ---
 
 ## 📚 API Reference
 
-### `initiate_handshake()`
+All functions are in `aiss.a2a`.
 
-```python
-def initiate_handshake(
-    initiator_private_key: bytes,
-    initiator_agent_id: str,
-    responder_agent_id: str,
-    payload: Optional[Dict[str, Any]] = None,
-    expires_in: int = 3600
-) -> Dict[str, Any]
-```
-
-### `accept_handshake()`
-
-```python
-def accept_handshake(
-    responder_private_key: bytes,
-    responder_agent_id: str,
-    handshake: Dict[str, Any],
-    counter_payload: Optional[Dict[str, Any]] = None
-) -> Dict[str, Any]
-```
-
-### `reject_handshake()`
-
-```python
-def reject_handshake(
-    responder_private_key: bytes,
-    responder_agent_id: str,
-    handshake: Dict[str, Any],
-    reason: str
-) -> Dict[str, Any]
-```
-
-### `verify_handshake()`
-
-```python
-def verify_handshake(
-    handshake: Dict[str, Any],
-    public_keys: Dict[str, bytes]
-) -> bool
-```
+| Function | Role |
+|---|---|
+| `create_identity_proposal(private_key, public_key, agent_id, capabilities=None, metadata=None)` | Agent A: signed proposal |
+| `verify_identity_proposal(proposal)` | Check a proposal |
+| `create_identity_response(private_key, public_key, agent_id, proposal, capabilities=None, accepted=True)` | Agent B: signed response |
+| `verify_identity_response(response, original_proposal)` | Check a response against its proposal |
+| `create_session_confirmation(private_key, agent_id, response)` | Agent A: confirm the session |
+| `build_cosigned_handshake_event(my_private_key, my_agent_id, proposal, response, previous_hash=None)` | Build the co-signed event |
+| `perform_handshake(my_private_key, my_public_key, my_agent_id, peer_proposal, my_capabilities=None, previous_hash=None, store_in_memory=True)` | Agent B: whole flow in one call |
+| `register_peer(peer_identity)`, `get_peer(agent_id)`, `list_peers()` | Local peer registry |
+| `record_external_interaction(private_key, agent_id, peer_identifier, interaction_data, previous_hash=None, store_in_memory=True)` | Interaction with a peer that does not use PiQrypt |
+| `create_a2a_message(private_key, agent_id, peer_agent_id, message_type, data, session_id=None, previous_hash=None, store_in_memory=True)` | Signed message to a peer |
 
 ---
-
-## 💡 Best Practices
-
-1. **Always verify handshakes** before acting on them
-2. **Store handshakes in audit trail** for accountability
-3. **Use short expiration times** for sensitive operations
-4. **Include detailed intent** in payload for transparency
-5. **Register in discovery** if you want to be found
-6. **Reject gracefully** with helpful error messages
-
----
-
-**Questions?** piqrypt@gmail.com
 
 ---
 

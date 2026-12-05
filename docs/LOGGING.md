@@ -23,10 +23,12 @@ PiQrypt provides structured, privacy-conscious logging designed for production s
 ### Basic Usage
 
 ```python
-from piqrypt import configure_logging
+import logging
 
-# Simple configuration
-configure_logging(level="INFO")
+import aiss
+
+# Simple configuration: the PiQrypt loggers are standard `logging` loggers
+aiss.get_logger("piqrypt").setLevel(logging.INFO)
 
 # Create agent and log automatically
 from aiss import stamp_event
@@ -43,18 +45,8 @@ event = stamp_event(priv, agent_id, {"action": "test"})
 
 ### Advanced Configuration
 
-```python
-from piqrypt import configure_logging
-
-configure_logging(
-    level="DEBUG",
-    format="json",
-    output="file",
-    filepath="/var/log/piqrypt/events.log",
-    privacy_mode=True,  # Truncate IDs (default)
-    include_stacktrace=True  # For errors
-)
-```
+`configure_logging()` is not available in this release: there is no JSON format, file output or
+`privacy_mode` option. Use the standard `logging` module on the PiQrypt loggers.
 
 ---
 

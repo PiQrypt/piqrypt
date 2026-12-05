@@ -13,10 +13,10 @@ Every tool call, chain execution, and agent action is signed and
 hash-chained, so that a later change to a stamped event is detectable.
 
 Install:
-    pip install piqrypt-langchain
+    pip install "piqrypt[langchain]"
 
 Usage:
-    from piqrypt_langchain import PiQryptCallbackHandler, piqrypt_tool, stamp_chain
+    from piqrypt.bridges.langchain import PiQryptCallbackHandler, piqrypt_tool, stamp_chain
 """
 
 __version__ = "1.1.0"
@@ -92,7 +92,7 @@ class PiQryptCallbackHandler(BaseCallbackHandler, BridgeProtocol):
 
     v1.1.0 — BridgeProtocol intégré :
         - Injection mémoire au démarrage (on_session_start)
-        - Gate TrustGate avant chaque tool call (on_action_gate)
+        - Crochet TrustGate avant chaque tool call (on_action_gate) (ne bloque aucune action dans cette version)
         - Historique peer A2A sur on_chain_start si peer_agent_id détecté
 
     Usage:
@@ -197,8 +197,8 @@ class PiQryptCallbackHandler(BaseCallbackHandler, BridgeProtocol):
     def on_tool_start(self, serialized: Dict, input_str: str, **kwargs) -> None:
         """
         Stamp every tool call start.
-        v1.1.0 : gate TrustGate avant l'exécution si enable_gate=True.
-        Lève RuntimeError si l'action est bloquée — arrêt obligatoire.
+        v1.1.0 : crochet TrustGate avant l'exécution si enable_gate=True (ne bloque aucune action dans cette version).
+        Le crochet TrustGate ne bloque aucune action dans cette version.
         """
         tool_name = (serialized or {}).get("name") or kwargs.get("name") or "unknown"
 

@@ -13,10 +13,10 @@ Every agent decision, tool call, and task result is signed and
 hash-chained, so that a later change to a stamped event is detectable.
 
 Install:
-    pip install piqrypt-crewai
+    pip install "piqrypt[crewai]"
 
 Usage:
-    from piqrypt_crewai import AuditedAgent, AuditedCrew, stamp_task
+    from piqrypt.bridges.crewai import AuditedAgent, AuditedCrew, stamp_task
 """
 
 __version__ = "1.1.0"
@@ -72,7 +72,7 @@ class AuditedAgent(Agent, BridgeProtocol):
 
     v1.1.0 — BridgeProtocol intégré :
         - Injection mémoire au démarrage
-        - Gate TrustGate avant chaque execute_task()
+        - Crochet TrustGate avant chaque execute_task() (ne bloque aucune action dans cette version)
         - Mémoire delta après chaque tâche complétée
 
     Usage:
@@ -151,8 +151,8 @@ class AuditedAgent(Agent, BridgeProtocol):
         """
         Execute a CrewAI task with PiQrypt audit trail.
 
-        v1.1.0 : gate TrustGate avant l'exécution.
-        Lève RuntimeError si bloqué — arrêt obligatoire.
+        v1.1.0 : crochet TrustGate avant l'exécution (ne bloque aucune action dans cette version).
+        Le crochet TrustGate ne bloque aucune action dans cette version.
         """
         task_description = getattr(task, "description", str(task))
 
@@ -224,7 +224,7 @@ class AuditedCrew(Crew):
     """
     CrewAI Crew with PiQrypt audit trail on kickoff.
 
-    Le gate TrustGate opère au niveau de chaque AuditedAgent.execute_task().
+    Le crochet TrustGate est appelé dans chaque AuditedAgent.execute_task() ; il ne bloque aucune action dans cette version.
     AuditedCrew se concentre sur la traçabilité du kickoff et du résultat global.
     """
 

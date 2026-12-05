@@ -29,7 +29,7 @@ For individuals, open-source projects, and evaluation.
 
 **Bridges**
 - **2 bridge types max** (e.g. LangChain + CrewAI)
-- All 9 bridges available to choose from: LangChain, CrewAI, AutoGen, MCP,
+- Bridges available to choose from: LangChain, CrewAI, AutoGen, MCP,
   OpenClaw, AgentSession, Ollama, ROS2, RPi
 
 **TrustGate:** demo mode (real policy engine and approval queue with demo operators; the queue and journal are reset at each start)
@@ -62,7 +62,7 @@ For production workloads, freelancers, consultants, and compliance-sensitive env
 - **AES-256-GCM** encrypted local storage (scrypt N=2¹⁷)
 - **RFC 3161** trusted timestamps (TSA)
 - **AgentSession** — cross-framework co-signed sessions
-- All 9 bridges — **unlimited bridge types**
+- All bridges — **unlimited bridge types**
 
 **Vigil — full mode**
 - ✅ All alert severities (CRITICAL · HIGH · MEDIUM · LOW)

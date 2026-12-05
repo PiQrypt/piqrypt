@@ -98,9 +98,13 @@ tools:
 ### Basic Integration
 
 ```python
+import json
+
 import piqrypt as aiss
-from aiss.agent_registry import AgentRegistry
-from aiss.key_store import KeyStore
+from aiss.agent_registry import agent_exists, get_identity_path, get_key_enc_path
+from aiss.crypto import ed25519
+from aiss.identity import create_agent_identity
+from aiss.key_store import load_encrypted_key
 from openclaw import Agent, Task
 
 class AuditableOpenClaw(Agent):
@@ -109,18 +113,15 @@ class AuditableOpenClaw(Agent):
     def __init__(self, config):
         super().__init__(config)
 
-        # Initialize PiQrypt with encrypted key storage
-        registry = AgentRegistry()
-        registry.register_agent("openclaw_main")
-
-        key_store = KeyStore(agent_name="openclaw_main")
-        key_store.generate_and_save(passphrase="your-secure-passphrase")
-
-        self.piqrypt_key = key_store.load(passphrase="your-secure-passphrase")
-        from aiss.crypto import ed25519
-        pub = ed25519.get_public_key(self.piqrypt_key)
-        from aiss.identity import derive_agent_id
-        self.piqrypt_id = derive_agent_id(pub)
+        # Initialize PiQrypt with encrypted key storage. The identity is created once;
+        # creating an agent whose name exists raises FileExistsError and never overwrites its key.
+        passphrase = "your-secure-passphrase"
+        if not agent_exists("openclaw_main"):
+            create_agent_identity("openclaw_main", passphrase=passphrase)
+        identity = json.loads(get_identity_path("openclaw_main").read_text(encoding="utf-8"))
+        self.piqrypt_key = load_encrypted_key(get_key_enc_path("openclaw_main"), passphrase)
+        self.piqrypt_pub = ed25519.decode_base64(identity["public_key"])
+        self.piqrypt_id = identity["agent_id"]
 
         print(f"🔐 PiQrypt audit enabled")
         print(f"   Agent ID: {self.piqrypt_id}")
@@ -175,9 +176,7 @@ class AuditableOpenClaw(Agent):
         """Export audit for human review."""
         events = aiss.load_events()
         from aiss.identity import export_identity
-        from aiss.crypto import ed25519
-        pub = ed25519.get_public_key(self.piqrypt_key)
-        identity = export_identity(self.piqrypt_id, pub)
+        identity = export_identity(self.piqrypt_id, self.piqrypt_pub)
         audit = aiss.export_audit_chain(identity, events)
 
         import json
@@ -326,20 +325,21 @@ piqrypt certify-verify audit-CERT-XXXXX.piqrypt-certified
 
 ```python
 # OpenClaw A and OpenClaw B collaborate on task
-from aiss.a2a import initiate_handshake, accept_handshake
+from aiss.a2a import build_cosigned_handshake_event, create_identity_proposal, perform_handshake
 
-handshake = initiate_handshake(
-    openclaw_a.piqrypt_key,
-    openclaw_a.piqrypt_id,
-    openclaw_b.piqrypt_id,
-    payload={"task": "joint_analysis", "split": "50/50"}
+proposal = create_identity_proposal(
+    openclaw_a.piqrypt_key, openclaw_a.piqrypt_pub, openclaw_a.piqrypt_id,
+    capabilities=["joint_analysis"],
 )
-
-response = accept_handshake(
-    openclaw_b.piqrypt_key,
-    openclaw_b.piqrypt_id,
-    handshake
+result = perform_handshake(
+    openclaw_b.piqrypt_key, openclaw_b.piqrypt_pub, openclaw_b.piqrypt_id,
+    proposal,
 )
+event_a = build_cosigned_handshake_event(
+    openclaw_a.piqrypt_key, openclaw_a.piqrypt_id,
+    proposal, result["response"],
+)
+aiss.store_event(event_a)
 
 # Both agents have cryptographic proof of agreement
 # Audit trail shows: A and B collaborated on task X

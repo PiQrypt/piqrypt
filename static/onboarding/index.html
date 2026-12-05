@@ -784,18 +784,17 @@ assistant = <span class="fn">AuditedAssistant</span>(
     agent_name=<span class="str">"{name}"</span>,
 )`,
 
-  mcp: `<span class="cm">// claude_desktop_config.json</span>
-{
-  <span class="str">"mcpServers"</span>: {
-    <span class="str">"piqrypt"</span>: {
-      <span class="str">"command"</span>: <span class="str">"piqrypt"</span>,
-      <span class="str">"args"</span>: [<span class="str">"mcp-server"</span>],
-      <span class="str">"env"</span>: {
-        <span class="str">"PIQRYPT_IDENTITY"</span>: <span class="str">"~/.piqrypt/{name}.json"</span>
-      }
-    }
-  }
-}`,
+  mcp: `<span class="kw">from</span> piqrypt.bridges.mcp <span class="kw">import</span> <span class="fn">AuditedMCPClient</span>
+
+
+<span class="kw">class</span> <span class="fn">MyClient</span>(<span class="fn">AuditedMCPClient</span>):
+    <span class="kw">async def</span> <span class="fn">_do_call_tool</span>(self, tool_name, arguments):
+        <span class="cm"># call your own MCP session here and return its result</span>
+        <span class="kw">return await</span> my_session.call_tool(tool_name, arguments)
+
+
+client = <span class="fn">MyClient</span>(agent_name=<span class="str">"{name}"</span>)
+<span class="cm"># The class records calls; it does not open an MCP connection itself.</span>`,
 
   ollama: `<span class="kw">from</span> piqrypt.bridges.ollama <span class="kw">import</span> <span class="fn">AuditedOllama</span>
 
@@ -804,34 +803,32 @@ llm = <span class="fn">AuditedOllama</span>(
     agent_name=<span class="str">"{name}"</span>,
 )`,
 
-  ros2: `<span class="kw">from</span> piqrypt.bridges.ros2 <span class="kw">import</span> <span class="fn">AuditedLifecycleNode</span>
+  ros2: `<span class="kw">from</span> piqrypt.bridges.ros <span class="kw">import</span> <span class="fn">AuditedNode</span>
 
-<span class="kw">class</span> <span class="fn">MyNode</span>(<span class="fn">AuditedLifecycleNode</span>):
+<span class="kw">class</span> <span class="fn">MyNode</span>(<span class="fn">AuditedNode</span>):
     <span class="kw">def</span> <span class="fn">__init__</span>(self):
-        super().__init__(<span class="str">"my_node"</span>, agent_name=<span class="str">"{name}"</span>)`,
+        super().__init__(<span class="str">"my_node"</span>, identity_file=<span class="str">"{name}"</span>)`,
 
   rpi: `<span class="kw">from</span> piqrypt.bridges.rpi <span class="kw">import</span> <span class="fn">AuditedPiAgent</span>
 
 agent = <span class="fn">AuditedPiAgent</span>(
+    name=<span class="str">"{name}"</span>,
     agent_name=<span class="str">"{name}"</span>,
-    gpio_pin=<span class="num">18</span>,
 )`,
 
-  nocode: `<span class="cm"># 3 steps — no code required</span>
-<span class="cm"># 1. pip install piqrypt</span>
-<span class="cm"># 2. piqrypt mcp-config --name {name}</span>
-<span class="cm"># 3. Open Claude Desktop → Settings → MCP → Refresh</span>`
+  nocode: `<span class="cm"># A no-code MCP server is not available in this release.</span>
+<span class="cm"># To audit MCP calls, use the MCP example with your own client (see bridges/mcp/README.md).</span>`
 };
 
 const SNIPPETS_PLAIN = {
   langchain: `from piqrypt.bridges.langchain import PiQryptCallbackHandler\n\nhandler = PiQryptCallbackHandler(agent_name="{name}")\nchain = your_chain.with_config(callbacks=[handler])\n`,
   crewai:    `from piqrypt.bridges.crewai import AuditedAgent as Agent\n\nagent = Agent(\n    role="Analyst",\n    goal="...",\n    agent_name="{name}",\n)\n`,
   autogen:   `from piqrypt.bridges.autogen import AuditedAssistant\n\nassistant = AuditedAssistant(\n    name="{name}",\n    agent_name="{name}",\n)\n`,
-  mcp:       `// claude_desktop_config.json\n{\n  "mcpServers": {\n    "piqrypt": {\n      "command": "piqrypt",\n      "args": ["mcp-server"],\n      "env": {\n        "PIQRYPT_IDENTITY": "~/.piqrypt/{name}.json"\n      }\n    }\n  }\n}\n`,
+  mcp:       `from piqrypt.bridges.mcp import AuditedMCPClient\n\n\nclass MyClient(AuditedMCPClient):\n    async def _do_call_tool(self, tool_name, arguments):\n        # call your own MCP session here and return its result\n        return await my_session.call_tool(tool_name, arguments)\n\n\nclient = MyClient(agent_name="{name}")\n# The class records calls; it does not open an MCP connection itself.\n`,
   ollama:    `from piqrypt.bridges.ollama import AuditedOllama\n\nllm = AuditedOllama(\n    model="llama3.2",\n    agent_name="{name}",\n)\n`,
-  ros2:      `from piqrypt.bridges.ros2 import AuditedLifecycleNode\n\nclass MyNode(AuditedLifecycleNode):\n    def __init__(self):\n        super().__init__("my_node", agent_name="{name}")\n`,
-  rpi:       `from piqrypt.bridges.rpi import AuditedPiAgent\n\nagent = AuditedPiAgent(\n    agent_name="{name}",\n    gpio_pin=18,\n)\n`,
-  nocode:    `# 3 steps — no code required\n# 1. pip install piqrypt\n# 2. piqrypt mcp-config --name {name}\n# 3. Open Claude Desktop → Settings → MCP → Refresh\n`,
+  ros2:      `from piqrypt.bridges.ros import AuditedNode\n\nclass MyNode(AuditedNode):\n    def __init__(self):\n        super().__init__("my_node", identity_file="{name}")\n`,
+  rpi:       `from piqrypt.bridges.rpi import AuditedPiAgent\n\nagent = AuditedPiAgent(\n    name="{name}",\n    agent_name="{name}",\n)\n`,
+  nocode:    `# A no-code MCP server is not available in this release.\n# To audit MCP calls, use the MCP example with your own client (see bridges/mcp/README.md).\n`,
 };
 
 const BRIDGE_LABELS = {

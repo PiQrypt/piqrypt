@@ -104,7 +104,7 @@ to allow contribution, forking, and independent testing without restriction.
   ⚠️  State significant changes made
 ```
 
-All 9 framework bridges (LangChain, CrewAI, AutoGen, OpenClaw,
+All framework bridges (LangChain, CrewAI, AutoGen, OpenClaw,
 Session, MCP, Ollama, ROS2, RPi) are Apache-2.0. Any developer
 can integrate them into any proprietary or open-source project
 with zero friction.

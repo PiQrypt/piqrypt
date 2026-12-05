@@ -1,5 +1,7 @@
 # piqrypt-ollama
 
+> **Status:** Under revision, not covered by release checks.
+
 PiQrypt cryptographic audit trail bridge for **Ollama**.
 
 Every `generate()` and `chat()` call is signed with Ed25519, hash-chained,
@@ -8,7 +10,7 @@ and stored as a tamper-evident local audit trail — compatible with AISS v1.1.
 ## Install
 
 ```bash
-pip install piqrypt piqrypt-ollama
+pip install "piqrypt[ollama]"
 ```
 
 Requires Ollama running locally: https://ollama.ai
@@ -16,7 +18,7 @@ Requires Ollama running locally: https://ollama.ai
 ## Quickstart
 
 ```python
-from piqrypt_ollama import AuditedOllama
+from piqrypt.bridges.ollama import AuditedOllama
 
 # With PiQrypt identity (Pro tier — TSA anchoring, Vigil monitoring)
 llm = AuditedOllama(
@@ -91,7 +93,7 @@ response = llm.chat_with_tools(
 ## Decorator
 
 ```python
-from piqrypt_ollama import stamp_ollama
+from piqrypt.bridges.ollama import stamp_ollama
 import ollama
 
 @stamp_ollama("summarize", identity_file="agent.json")
@@ -134,16 +136,16 @@ Each event references the hash of the previous one — tamper-evident.
 ## Part of PiQrypt ecosystem
 
 ```
-piqrypt          # core AISS identity
-piqrypt-ollama   # this package
-piqrypt-crewai   # CrewAI bridge
-piqrypt-autogen  # AutoGen bridge
-piqrypt-langchain # LangChain bridge
-piqrypt-mcp      # MCP bridge
-piqrypt-ros      # ROS2 bridge
-piqrypt-rpi      # Raspberry Pi bridge
+pip install piqrypt                # core AISS identity
+pip install "piqrypt[ollama]"      # this bridge
+pip install "piqrypt[crewai]"      # CrewAI bridge
+pip install "piqrypt[autogen]"     # AutoGen bridge
+pip install "piqrypt[langchain]"   # LangChain bridge
+pip install "piqrypt[mcp]"         # MCP bridge
+pip install "piqrypt[ros]"         # ROS2 bridge
+pip install "piqrypt[rpi]"         # Raspberry Pi bridge
 ```
 
 ---
 
-MIT License — PiQrypt Contributors
+Apache License 2.0 — PiQrypt Contributors

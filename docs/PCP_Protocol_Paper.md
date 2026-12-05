@@ -753,7 +753,7 @@ PCP bridges are available for 9 agent frameworks:
 | AutoGen | `pip install piqrypt[autogen]` |
 | Model Context Protocol | `pip install piqrypt[mcp]` |
 | Ollama | `pip install piqrypt[ollama]` |
-| ROS2 | `pip install piqrypt[ros2]` |
+| ROS2 | `pip install piqrypt[ros]` |
 | Raspberry Pi | `pip install piqrypt[rpi]` |
 | Session | `pip install piqrypt[session]` |
 | OpenClaw | `pip install piqrypt[openclaw]` |

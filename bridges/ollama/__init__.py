@@ -10,14 +10,14 @@ piqrypt-ollama — PiQrypt bridge for Ollama
 
 v1.1.0 — BridgeProtocol intégré :
     - Injection mémoire au démarrage
-    - Gate TrustGate avant generate() et chat()
+    - Crochet TrustGate avant generate() et chat() (ne bloque aucune action dans cette version)
     - Delta mémoire après chaque appel
 
 Install:
-    pip install piqrypt-ollama
+    pip install "piqrypt[ollama]"
 
 Usage:
-    from piqrypt_ollama import AuditedOllama, stamp_ollama
+    from piqrypt.bridges.ollama import AuditedOllama, stamp_ollama
 
     llm = AuditedOllama(
         model="llama3.2",
@@ -96,7 +96,7 @@ class AuditedOllama(BridgeProtocol):
 
     v1.1.0 — BridgeProtocol intégré :
         - Injection mémoire au démarrage (memory_context)
-        - Gate TrustGate avant generate() et chat()
+        - Crochet TrustGate avant generate() et chat() (ne bloque aucune action dans cette version)
         - Delta mémoire après chaque inférence
 
     Parameters
@@ -116,7 +116,7 @@ class AuditedOllama(BridgeProtocol):
     memory_depth : int
         Nombre d'events récents à injecter. Default: 10.
     enable_gate : bool
-        Activer le gate TrustGate. Default: True.
+        Appeler le crochet TrustGate (ne bloque aucune action dans cette version). Default: True.
     stamp_prompts : bool
         Include SHA-256 of prompts in audit events. Default: True.
     stamp_responses : bool
@@ -237,7 +237,7 @@ class AuditedOllama(BridgeProtocol):
     ) -> Union[Dict, Generator]:
         """
         Generate completion with PiQrypt audit trail.
-        v1.1.0 : gate TrustGate avant génération.
+        v1.1.0 : crochet TrustGate avant génération (ne bloque aucune action dans cette version).
         """
         # ── Gate TrustGate ────────────────────────────────────────────────────
         if self._enable_gate and _BRIDGE_PROTOCOL_AVAILABLE:
@@ -335,7 +335,7 @@ class AuditedOllama(BridgeProtocol):
     ) -> Union[Dict, Generator]:
         """
         Chat completion with PiQrypt audit trail.
-        v1.1.0 : gate TrustGate avant génération.
+        v1.1.0 : crochet TrustGate avant génération (ne bloque aucune action dans cette version).
         """
         # ── Gate TrustGate ────────────────────────────────────────────────────
         if self._enable_gate and _BRIDGE_PROTOCOL_AVAILABLE:

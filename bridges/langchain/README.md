@@ -1,5 +1,7 @@
 # piqrypt-langchain
 
+> **Status:** Checked at each release (since 1.11.3).
+
 **Verifiable AI Agent Memory for LangChain.**
 
 [![PyPI](https://img.shields.io/pypi/v/piqrypt-langchain)](https://pypi.org/project/piqrypt-langchain/)
@@ -24,16 +26,20 @@ pip install piqrypt[langchain]
 ```python
 from langchain_openai import ChatOpenAI
 from langchain.agents import AgentExecutor
-from piqrypt_langchain import PiQryptCallbackHandler
+from piqrypt.bridges.langchain import PiQryptCallbackHandler
 
 # Attach to any LangChain LLM, chain, or agent executor
-handler = PiQryptCallbackHandler(identity_file="~/.piqrypt/my_agent.json")
+handler = PiQryptCallbackHandler(identity_file="my_agent")
 
 llm = ChatOpenAI(model="gpt-4o", callbacks=[handler])
 
 # Every LLM call is now signed and hash-chained
 response = llm.invoke("Analyse the portfolio risk for AAPL")
 ```
+
+`identity_file` is the name of a registered agent (or the path of a JSON file written by
+`piqrypt identity create --output`). Create the agent first:
+`piqrypt identity create --name my_agent`.
 
 ---
 
@@ -58,10 +64,10 @@ SHA-256 hash.
 
 ## PiQryptCallbackHandler
 
-Attaches to any LangChain component via the standard `callbacks=` parameter.
+Checked on LangChain 0.3 and 1.x. Attaches to any LangChain component via the standard `callbacks=` parameter.
 
 ```python
-from piqrypt_langchain import PiQryptCallbackHandler
+from piqrypt.bridges.langchain import PiQryptCallbackHandler
 
 handler = PiQryptCallbackHandler(
     identity_file="~/.piqrypt/analyst.json",  # persistent identity
@@ -85,26 +91,26 @@ handler.export_audit("audit.json")
 
 ## AuditedAgentExecutor
 
-Drop-in wrapper for `AgentExecutor`:
+Subclass of `AgentExecutor`. It needs `langchain<1.0`; on LangChain 1.x use
+`PiQryptCallbackHandler`.
 
 ```python
-from langchain.agents import AgentExecutor
-from piqrypt_langchain import AuditedAgentExecutor
+from piqrypt.bridges.langchain import AuditedAgentExecutor
 
-base_executor = AgentExecutor(agent=agent, tools=tools)
 executor = AuditedAgentExecutor(
-    executor=base_executor,
+    agent=agent,
+    tools=tools,
     identity_file="~/.piqrypt/executor.json",
 )
 
-# invoke() and run() are automatically audited
+# invoke() is audited
 result = executor.invoke({"input": "Research AAPL earnings"})
 ```
 
 ## @piqrypt_tool — audit any tool
 
 ```python
-from piqrypt_langchain import piqrypt_tool
+from piqrypt.bridges.langchain import piqrypt_tool
 
 @piqrypt_tool("web_search", identity_file="~/.piqrypt/agent.json")
 def search(query: str) -> str:
@@ -117,7 +123,7 @@ result = search("AAPL earnings Q4 2025")
 ## @stamp_chain — audit any function as a chain
 
 ```python
-from piqrypt_langchain import stamp_chain
+from piqrypt.bridges.langchain import stamp_chain
 
 @stamp_chain("risk_analysis", identity_file="~/.piqrypt/agent.json")
 def analyse_risk(portfolio: dict) -> dict:
@@ -137,9 +143,9 @@ A LangChain analyst and a CrewAI trader, with cryptographic proof
 of every handoff between them:
 
 ```python
-from piqrypt_langchain import PiQryptCallbackHandler
-from piqrypt_crewai import AuditedAgent, AuditedCrew
-from piqrypt_session import AgentSession
+from piqrypt.bridges.langchain import PiQryptCallbackHandler
+from piqrypt.bridges.crewai import AuditedAgent, AuditedCrew
+from piqrypt.bridges.session import AgentSession
 
 # Session: co-signs cross-agent interactions
 session = AgentSession([

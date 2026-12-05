@@ -191,7 +191,7 @@ for agent in summary['agents']:
 
 ### 7.2 Injecter un événement depuis un bridge
 
-Les 9 bridges (LangChain, CrewAI, AutoGen, OpenClaw, Session, MCP, Ollama, ROS2, RPi) utilisent tous `POST /api/agent/<n>/record` pour injecter des événements dans Vigil.
+Les bridges (LangChain, CrewAI, AutoGen, OpenClaw, Session, MCP, Ollama, ROS2, RPi) utilisent tous `POST /api/agent/<n>/record` pour injecter des événements dans Vigil.
 
 
 ```python

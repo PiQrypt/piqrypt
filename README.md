@@ -13,7 +13,7 @@
 [![e-Soleau](https://img.shields.io/badge/e--Soleau-DSO2026006483-7c3aed?style=flat-square)](https://www.inpi.fr)
 [![AISS](https://img.shields.io/badge/AISS-v2.0-green)](https://aiss-standard.org)
 
-**1,000+ tests · 9 framework bridges · 4-layer stack**
+**1,000+ tests · MCP, LangChain and Hermes bridges checked at each release · 4-layer stack**
 
 [Website](https://piqrypt.com) · [Quick Start](QUICK-START.md) · [PyPI](https://pypi.org/project/piqrypt/) · [Protocol](docs/RFC_AISS_v2.0.md)
 
@@ -176,25 +176,28 @@ pip install aiss-standard   # MIT · no quotas · no accounts
 → GitHub: [github.com/PiQrypt/aiss-standard](https://github.com/PiQrypt/aiss-standard)
 
 **PiQrypt** is the reference implementation — adds Vigil, TrustGate,
-9 bridges, certified exports, and Doorkeeper on top of AISS.
+bridges, certified exports, and Doorkeeper on top of AISS.
 
 ---
 
 ## Framework Bridges
 
-**9 bridges. Zero code change on your agent.**
+**Bridges record what your agent does in a signed, hash-chained history.**
 
-| Bridge | Install | Integration |
-|---|---|---|
-| LangChain | `pip install piqrypt[langchain]` | `PiQryptCallbackHandler` |
-| CrewAI | `pip install piqrypt[crewai]` | `AuditedAgent`, `AuditedCrew` |
-| AutoGen | `pip install piqrypt[autogen]` | `AuditedAssistant` |
-| MCP | `pip install piqrypt[mcp]` | Tool middleware |
-| Ollama | `pip install piqrypt[ollama]` | Request wrapper |
-| Session | `pip install piqrypt[session]` | N-agent co-signed sessions |
-| OpenClaw | `pip install piqrypt[openclaw]` | Action stamper |
-| ROS2 | `pip install piqrypt[ros]` | `AuditedNode` |
-| Raspberry Pi | `pip install piqrypt[rpi]` | `AuditedPiAgent` |
+| Bridge | Install | Integration | Status |
+|---|---|---|---|
+| LangChain | `pip install piqrypt[langchain]` | `PiQryptCallbackHandler` | Checked at each release (since 1.11.3) |
+| MCP | `pip install piqrypt[mcp]` | `AuditedMCPClient` (you provide the transport) | Checked at each release (since 1.11.3) |
+| Hermes | `pip install piqrypt`, then `hermes plugins enable piqrypt-audit` | Hermes plugin | Checked at each release (since 1.11.3) |
+| CrewAI | `pip install piqrypt[crewai]` | `AuditedAgent`, `AuditedCrew` | Under revision, not covered by release checks |
+| Ollama | `pip install piqrypt[ollama]` | `AuditedOllama` | Under revision, not covered by release checks |
+| OpenClaw | `pip install piqrypt[openclaw]` | `AuditableOpenClaw` | Under revision, not covered by release checks |
+| Session | `pip install piqrypt[session]` | N-agent co-signed sessions | Under revision, not covered by release checks |
+| AutoGen | `pip install piqrypt[autogen]` | `AuditedAssistant`, `AuditedUserProxy` | Experimental |
+| ROS2 | `pip install piqrypt[ros]` | `AuditedNode` | Experimental |
+| Raspberry Pi | `pip install piqrypt[rpi]` | `AuditedPiAgent` | Experimental |
+
+The TrustGate hook in the bridges is present but does not block actions in this release: bridges record, they do not enforce policy.
 
 ```bash
 pip install piqrypt[all-bridges]   # install all at once
@@ -244,7 +247,7 @@ session.stamp("reviewer", "review_signed",   {"approved": True},            peer
 |---|---|---|
 | AISS standard | ✅ Stable | `pip install aiss-standard` · [aiss-standard.org](https://aiss-standard.org) · MIT |
 | AISS core (PiQrypt impl.) | ✅ Stable | bundled in `pip install piqrypt` |
-| Framework bridges (9) | ✅ Stable | `pip install piqrypt[langchain]` etc. |
+| Framework bridges | See the status column in [Framework Bridges](#framework-bridges) | `pip install piqrypt[langchain]` etc. |
 | Vigil dashboard | ✅ Stable | Standalone · port 8421 |
 | TrustGate | ✅ Stable | Standalone · port 8422 |
 | Trust-server | ✅ Production | `trust-server-ucjb.onrender.com` |

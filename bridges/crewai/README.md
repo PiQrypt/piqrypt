@@ -1,5 +1,7 @@
 # piqrypt-crewai
 
+> **Status:** Under revision, not covered by release checks.
+
 **Cryptographic audit trail for CrewAI agents and crews.**
 
 [![PyPI](https://img.shields.io/pypi/v/piqrypt-crewai)](https://pypi.org/project/piqrypt-crewai/)
@@ -26,7 +28,7 @@ pip install piqrypt[crewai]
 from crewai import Agent, Crew
 
 # After — everything else stays identical
-from piqrypt_crewai import AuditedAgent, AuditedCrew
+from piqrypt.bridges.crewai import AuditedAgent, AuditedCrew
 
 researcher = AuditedAgent(
     role="Researcher",
@@ -45,7 +47,6 @@ writer = AuditedAgent(
 crew = AuditedCrew(
     agents=[researcher, writer],
     tasks=[research_task, write_task],
-    crew_name="research_crew",                   # ← only addition
 )
 
 result = crew.kickoff()
@@ -74,7 +75,7 @@ result = crew.kickoff()
 Drop-in for `crewai.Agent`. Every `execute_task()` call is signed.
 
 ```python
-from piqrypt_crewai import AuditedAgent
+from piqrypt.bridges.crewai import AuditedAgent
 
 agent = AuditedAgent(
     role="Financial Analyst",
@@ -101,23 +102,21 @@ agent.export_audit("analyst_audit.json")
 Drop-in for `crewai.Crew`. `kickoff()` is signed with agent count and result hash.
 
 ```python
-from piqrypt_crewai import AuditedCrew
+from piqrypt.bridges.crewai import AuditedCrew
 
 crew = AuditedCrew(
     agents=[researcher, trader],
     tasks=[research_task, trade_task],
     verbose=True,
-    crew_name="trading_crew",
 )
 
 result = crew.kickoff()
-crew.export_audit("crew_audit.json")
 ```
 
 ## @stamp_task — audit any function as a task
 
 ```python
-from piqrypt_crewai import stamp_task
+from piqrypt.bridges.crewai import stamp_task
 
 @stamp_task("market_analysis", identity_file="~/.piqrypt/agent.json")
 def analyse_market(symbol: str, period: str) -> dict:
@@ -136,9 +135,9 @@ The most powerful pattern: a multi-framework pipeline where every handoff
 between agents is cryptographically co-signed.
 
 ```python
-from piqrypt_crewai import AuditedAgent, AuditedCrew
-from piqrypt_langchain import PiQryptCallbackHandler
-from piqrypt_session import AgentSession
+from piqrypt.bridges.crewai import AuditedAgent, AuditedCrew
+from piqrypt.bridges.langchain import PiQryptCallbackHandler
+from piqrypt.bridges.session import AgentSession
 
 # 1. Cross-framework session — co-signs all inter-agent handoffs
 session = AgentSession([

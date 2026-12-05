@@ -9,7 +9,7 @@ piqrypt-ros — PiQrypt bridge for ROS2  v1.1.0
 
 BridgeProtocol intégré :
     - Injection mémoire au démarrage (__init__)
-    - Gate TrustGate sur call_service_audited() et publish()
+    - Crochet TrustGate sur call_service_audited() et publish() (ne bloque aucune action dans cette version)
     - Delta mémoire après chaque action
 """
 
@@ -79,7 +79,7 @@ def _resolve_identity(identity_file, private_key, agent_id):
 # ══════════════════════════════════════════════════════════════════════════════
 
 class AuditedPublisher:
-    """ROS2 Publisher que stampe chaque message publié. Gate TrustGate sur publish()."""
+    """ROS2 Publisher que stampe chaque message publié. Crochet TrustGate sur publish() (ne bloque aucune action dans cette version)."""
 
     def __init__(self, publisher, topic, pq_key, pq_id, stamp_fn, gate_fn=None):
         self._pub      = publisher
@@ -91,7 +91,7 @@ class AuditedPublisher:
         self._seq      = 0
 
     def publish(self, msg: Any) -> None:
-        """Publish with gate TrustGate avant émission physique."""
+        """Publish ; le crochet TrustGate est appelé avant l'émission (ne bloque aucune action dans cette version)."""
         # ── Gate ─────────────────────────────────────────────────────────────
         if self._gate_fn and _BRIDGE_PROTOCOL_AVAILABLE:
             action = BridgeAction(
@@ -131,7 +131,7 @@ class AuditedNode(Node, BridgeProtocol):
 
     v1.1.0 — BridgeProtocol intégré :
         - Injection mémoire au démarrage
-        - Gate TrustGate sur call_service_audited() et publish()
+        - Crochet TrustGate sur call_service_audited() et publish() (ne bloque aucune action dans cette version)
         - Delta mémoire après chaque service call
     """
 
@@ -224,7 +224,7 @@ class AuditedNode(Node, BridgeProtocol):
     # ── Publisher avec gate ───────────────────────────────────────────────────
 
     def create_audited_publisher(self, msg_type, topic, qos_profile, **kwargs):
-        """Publisher que gate TrustGate avant chaque publish()."""
+        """Publisher qui appelle le crochet TrustGate avant chaque publish() (ne bloque aucune action dans cette version)."""
         pub = self.create_publisher(msg_type, topic, qos_profile, **kwargs)
         self._stamp_event("ros2_publisher_created", {
             "topic":    topic,
@@ -260,7 +260,7 @@ class AuditedNode(Node, BridgeProtocol):
     # ── Service call avec gate ────────────────────────────────────────────────
 
     def call_service_audited(self, client, request, timeout_sec=5.0):
-        """Service call avec gate TrustGate avant envoi."""
+        """Service call ; le crochet TrustGate est appelé avant l'envoi (ne bloque aucune action dans cette version)."""
         # ── Gate ─────────────────────────────────────────────────────────────
         if self._enable_gate and _BRIDGE_PROTOCOL_AVAILABLE:
             action = BridgeAction(

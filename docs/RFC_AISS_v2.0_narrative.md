@@ -1876,7 +1876,7 @@ Vigil receives event (<10ms overhead)
 | `bridges/autogen/` | AutoGen | Message interceptor | `message_sent`, `message_received`, `group_chat_step` |
 | `bridges/mcp/` | MCP | Tool middleware | `tool_call`, `tool_result`, `resource_read` |
 | `bridges/ollama/` | Ollama | Request wrapper | `inference_start`, `inference_end`, `model_loaded` |
-| `bridges/ros2/` | ROS2 | `AuditedLifecycleNode` | `lifecycle_transition`, `topic_publish`, `topic_subscribe`, `service_call` |
+| `bridges/ros/` | ROS2 | `AuditedNode` | `lifecycle_transition`, `topic_publish`, `topic_subscribe`, `service_call` |
 | `bridges/rpi/` | Raspberry Pi | `AuditedPiAgent` | `gpio_read`, `gpio_write`, `sensor_sample`, `actuator_command` |
 | `bridges/session/` | Session | Session manager | `session_start`, `a2a_handshake`, `session_end`, `state_transition` |
 | `bridges/openclaw/` | OpenClaw | Action stamper | `action_proposed`, `action_executed`, `action_result` |
@@ -1898,15 +1898,11 @@ executor = AgentExecutor(agent=agent, callbacks=[handler])
 ### E.4 ROS2 Example
 
 ```python
-from piqrypt.bridges.ros2 import AuditedLifecycleNode
+from piqrypt.bridges.ros import AuditedNode
 
-class MyRobotNode(AuditedLifecycleNode):
+class MyRobotNode(AuditedNode):
     def __init__(self):
-        super().__init__("my_robot", agent_name="robot_arm_01")
-
-    def on_activate(self, state):
-        # lifecycle transition automatically stamped
-        return super().on_activate(state)
+        super().__init__("my_robot", identity_file="robot_arm_01")
 ```
 
 ---

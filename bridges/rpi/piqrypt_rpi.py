@@ -24,7 +24,7 @@ Install:
     # GPIO optional: pip install RPi.GPIO gpiozero
 
 Usage (basic — no GPIO):
-    from piqrypt_rpi import AuditedPiAgent
+    from piqrypt.bridges.rpi import AuditedPiAgent
 
     agent = AuditedPiAgent(
         name="edge_sensor",
@@ -35,7 +35,7 @@ Usage (basic — no GPIO):
     agent.stamp_actuator("fan", "ON", {"speed": "HIGH"})
 
 Usage (avec GPIO):
-    from piqrypt_rpi import AuditedPiAgent, AuditedGPIO
+    from piqrypt.bridges.rpi import AuditedPiAgent, AuditedGPIO
 
     agent = AuditedPiAgent(name="door_controller", identity_file="door.json")
     gpio  = AuditedGPIO(agent)

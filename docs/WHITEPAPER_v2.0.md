@@ -554,7 +554,7 @@ PiQrypt integrates transparently with major AI agent frameworks via bridges:
 | AutoGen | `bridges/autogen/` | `pip install piqrypt[autogen]` |
 | MCP (Model Context Protocol) | `bridges/mcp/` | `pip install piqrypt[mcp]` |
 | Ollama | `bridges/ollama/` | `pip install piqrypt[ollama]` |
-| ROS2 | `bridges/ros2/` | `pip install piqrypt[ros2]` |
+| ROS2 | `bridges/ros2/` | `pip install piqrypt[ros]` |
 | Raspberry Pi | `bridges/rpi/` | `pip install piqrypt[rpi]` |
 | Session | `bridges/session/` | `pip install piqrypt[session]` |
 | OpenClaw | `bridges/openclaw/` | `pip install piqrypt[openclaw]` |

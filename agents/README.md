@@ -119,29 +119,20 @@ os.chmod(identity_path, 0o600)  # Read/write for owner only
 
 ## 🌐 Multi-Agent Scenarios
 
-### Agent-to-Agent Handshake (Coming Soon)
+### Agent-to-Agent Handshake
 
-> **Pseudo-code** — `initiate_handshake` n'est pas encore implémenté. L'API A2A actuelle utilise
-> `aiss.build_cosigned_handshake_event()`. Voir `docs/A2A_HANDSHAKE_GUIDE.md`.
+Agent A proposes, agent B responds, and both record a co-signed handshake event
+(see `docs/A2A_HANDSHAKE_GUIDE.md`).
 
 ```python
-# Agent A discovers Agent B
-from aiss.a2a import initiate_handshake
+from aiss.a2a import create_identity_proposal, perform_handshake
 
-handshake = initiate_handshake(
-    agent_a_private_key,
-    agent_a_id,
-    agent_b_id,
-    payload={"intent": "collaborate"}
-)
-
-# Agent B accepts
-response = accept_handshake(agent_b_private_key, agent_b_id, handshake)
-
-# Now both agents have cryptographic proof of agreement
+proposal = create_identity_proposal(agent_a_private_key, agent_a_public_key, agent_a_id)
+result = perform_handshake(agent_b_private_key, agent_b_public_key, agent_b_id, proposal)
+# result["cosigned_event"] is stored in agent B's chain
 ```
 
-**Status:** A2A network coming in v1.6.0 (Q3 2026)
+Peer discovery over a network is not available in this release.
 
 ---
 

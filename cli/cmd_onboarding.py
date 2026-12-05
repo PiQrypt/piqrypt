@@ -79,18 +79,17 @@ assistant = AuditedAssistant(
 )
 """,
     "mcp": """\
-# claude_desktop_config.json
-{
-  "mcpServers": {
-    "piqrypt": {
-      "command": "piqrypt",
-      "args": ["mcp-server"],
-      "env": {
-        "PIQRYPT_IDENTITY": "~/.piqrypt/{name}.json"
-      }
-    }
-  }
-}
+from piqrypt.bridges.mcp import AuditedMCPClient
+
+
+class MyClient(AuditedMCPClient):
+    async def _do_call_tool(self, tool_name, arguments):
+        # call your own MCP session here and return its result
+        return await my_session.call_tool(tool_name, arguments)
+
+
+client = MyClient(agent_name="{name}")
+# The class records calls; it does not open an MCP connection itself.
 """,
     "ollama": """\
 from piqrypt.bridges.ollama import AuditedOllama
@@ -101,25 +100,23 @@ llm = AuditedOllama(
 )
 """,
     "ros2": """\
-from piqrypt.bridges.ros2 import AuditedLifecycleNode
+from piqrypt.bridges.ros import AuditedNode
 
-class MyNode(AuditedLifecycleNode):
+class MyNode(AuditedNode):
     def __init__(self):
-        super().__init__("my_node", agent_name="{name}")
+        super().__init__("my_node", identity_file="{name}")
 """,
     "rpi": """\
 from piqrypt.bridges.rpi import AuditedPiAgent
 
 agent = AuditedPiAgent(
+    name="{name}",
     agent_name="{name}",
-    gpio_pin=18,
 )
 """,
     "nocode": """\
-# 3 steps — no code required
-# 1. pip install piqrypt
-# 2. piqrypt mcp-config --name {name}
-# 3. Open Claude Desktop → Settings → MCP → Refresh
+# A no-code MCP server is not available in this release.
+# To audit MCP calls, use the MCP example with your own client (see bridges/mcp/README.md).
 """,
 }
 

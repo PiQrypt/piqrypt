@@ -1,5 +1,7 @@
 # PiQrypt audit plugin for Hermes Agent
 
+> **Status:** Checked at each release (since 1.11.3).
+
 **PiQrypt cryptographic audit trail plugin for [Hermes Agent](https://github.com/NousResearch/hermes-agent)**
 
 Every tool call Hermes makes — `terminal`, `web_search`, `read_file`, and all others — is stamped with an Ed25519 signature and linked into a tamper-evident hash chain. The full audit trail is stored locally and visualized in Vigil (`localhost:8421`).

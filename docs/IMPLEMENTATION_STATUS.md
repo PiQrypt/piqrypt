@@ -175,7 +175,7 @@ PiQrypt is the reference implementation of the AISS (Agent Identity and Signatur
 | Payload auto-hashing (RGPD by design) | ✅ Complete | `bridges/session/__init__.py` | v1.8.4 |
 | Cross-framework audit export | ✅ Complete | `bridges/session/__init__.py` | v1.8.4 |
 
-### Framework Bridges (10)
+### Framework Bridges
 
 | Bridge | Status | Module | Version |
 |--------|--------|--------|---------|

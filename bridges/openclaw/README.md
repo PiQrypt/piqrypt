@@ -1,5 +1,7 @@
 # piqrypt-openclaw
 
+> **Status:** Under revision, not covered by release checks.
+
 **Cryptographic audit trail for OpenClaw code execution.**
 
 [![PyPI](https://img.shields.io/pypi/v/piqrypt-openclaw)](https://pypi.org/project/piqrypt-openclaw/)
@@ -23,7 +25,7 @@ pip install piqrypt[openclaw]
 ## Quickstart
 
 ```python
-from piqrypt_openclaw import AuditableOpenClaw
+from piqrypt.bridges.openclaw import AuditableOpenClaw
 
 claw = AuditableOpenClaw(identity_file="~/.piqrypt/executor.json")
 
@@ -56,7 +58,7 @@ claw.export_audit("execution_audit.json")
 ## @stamp_action — audit any action
 
 ```python
-from piqrypt_openclaw import stamp_action
+from piqrypt.bridges.openclaw import stamp_action
 
 @stamp_action("data_processing", identity_file="~/.piqrypt/agent.json")
 def process_data(df):
@@ -72,9 +74,9 @@ result = process_data(my_dataframe)
 ## Cross-framework: OpenClaw + CrewAI
 
 ```python
-from piqrypt_crewai import AuditedAgent, AuditedCrew
-from piqrypt_openclaw import AuditableOpenClaw
-from piqrypt_session import AgentSession
+from piqrypt.bridges.crewai import AuditedAgent, AuditedCrew
+from piqrypt.bridges.openclaw import AuditableOpenClaw
+from piqrypt.bridges.session import AgentSession
 
 session = AgentSession([
     {"name": "crewai_analyst", "identity_file": "~/.piqrypt/analyst.json"},

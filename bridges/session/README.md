@@ -1,5 +1,7 @@
 # piqrypt-session
 
+> **Status:** Under revision, not covered by release checks.
+
 **Cross-framework A2A co-signed audit trail for multi-agent pipelines.**
 
 [![PyPI](https://img.shields.io/pypi/v/piqrypt-session)](https://pypi.org/project/piqrypt-session/)
@@ -62,7 +64,7 @@ pip install piqrypt[session]
 ## Quickstart — Claude + LangGraph + CrewAI
 
 ```python
-from piqrypt_session import AgentSession
+from piqrypt.bridges.session import AgentSession
 
 # 1. Declare all agents in the pipeline
 session = AgentSession([
@@ -178,7 +180,7 @@ the full causal chain is reproductible by an independent third party.
 ### Healthcare: EU AI Act Article 22
 
 A diagnostic pipeline where one LLM suggests, another validates, a human
-principal approves (via TrustGate). Every handoff is co-signed. The AI
+principal approves. Every handoff is co-signed. The AI
 decision trail is provable before a judge.
 
 ### Industrial robotics: IEC 62443
@@ -230,8 +232,8 @@ member.last_event_hash -> str
 Session works alongside — not instead of — individual framework bridges:
 
 ```python
-from piqrypt_crewai import AuditedAgent, AuditedCrew
-from piqrypt_session import AgentSession
+from piqrypt.bridges.crewai import AuditedAgent, AuditedCrew
+from piqrypt.bridges.session import AgentSession
 
 # Each agent has its own framework-level audit (CrewAI bridge)
 researcher = AuditedAgent(

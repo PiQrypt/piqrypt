@@ -157,10 +157,10 @@ Ou via variable d'environnement : `PIQRYPT_TELEMETRY=0`
 | Ancienne API (ne fonctionne pas) | API correcte |
 |----------------------------------|--------------|
 | `aiss.load_identity(agent_id)` | `aiss.load_agent_identity(agent_id)` (ou construire le dict manuellement) |
-| `from aiss.tsa import stamp_with_tsa` | `from aiss.rfc3161 import stamp_event_with_tsa, TSAUnavailableError` |
-| `from aiss.exports import export_chain_json` | `aiss.export_audit_chain(agent_id)` |
-| `from aiss.verify_aiss2 import verify_aiss2_conformance` | `aiss.verify_aiss2_hybrid(event, identity)` |
-| `from aiss.certification import certify_agent` | Non disponible en Free — nécessite Pro |
+| `aiss.tsa.stamp_with_tsa` | `from aiss.rfc3161 import stamp_event_with_tsa, TSAUnavailableError` |
+| `aiss.exports.export_chain_json` | `aiss.export_audit_chain(identity, events)` |
+| `aiss.verify_aiss2.verify_aiss2_conformance` | `aiss.verify_aiss2_hybrid(event, identity)` |
+| `aiss.certification.certify_agent` | Non disponible en Free — nécessite Pro |
 
 ---
 

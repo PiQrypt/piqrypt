@@ -7,7 +7,7 @@ piqrypt-openclaw — PiQrypt bridge for OpenClaw  v1.1.0
 
 BridgeProtocol intégré :
     - Injection mémoire au démarrage
-    - Gate TrustGate sur execute_task() et run()
+    - Crochet TrustGate sur execute_task() et run() (ne bloque aucune action dans cette version)
     - stamp_reasoning() et stamp_tool_call() sans gate (observation)
     - Delta mémoire après chaque exécution
 """
@@ -54,12 +54,12 @@ class AuditableOpenClaw(BridgeProtocol):
 
     v1.1.0 — BridgeProtocol intégré :
         - Injection mémoire au démarrage
-        - Gate TrustGate sur execute_task() et run()
+        - Crochet TrustGate sur execute_task() et run() (ne bloque aucune action dans cette version)
         - stamp_reasoning() et stamp_tool_call() sans gate
 
     Usage:
         from openclaw import Agent
-        from piqrypt_openclaw import AuditableOpenClaw
+        from piqrypt.bridges.openclaw import AuditableOpenClaw
 
         base_agent = Agent(config)
         claw = AuditableOpenClaw(
@@ -147,7 +147,7 @@ class AuditableOpenClaw(BridgeProtocol):
     # ── execute_task() — gate TrustGate ───────────────────────────────────────
 
     def execute_task(self, task: Any) -> Any:
-        """Execute OpenClaw task avec gate TrustGate avant exécution."""
+        """Execute OpenClaw task ; le crochet TrustGate est appelé avant (ne bloque aucune action dans cette version)."""
         task_desc = getattr(task, "description", str(task))
 
         # ── Gate ─────────────────────────────────────────────────────────────
@@ -197,7 +197,7 @@ class AuditableOpenClaw(BridgeProtocol):
 
     def run(self, language: str, code: str) -> Any:
         """
-        Execute code directement — gate TrustGate avant exécution.
+        Execute code directement — crochet TrustGate avant exécution (ne bloque aucune action dans cette version).
         Équivalent de execute_task pour du code raw.
         """
         if self._enable_gate and _BRIDGE_PROTOCOL_AVAILABLE:

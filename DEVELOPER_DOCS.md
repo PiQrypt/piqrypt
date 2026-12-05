@@ -51,19 +51,19 @@ pip install piqrypt
 ```bash
 pip install piqrypt[session]        # Multi-agent AgentSession bridge
 pip install piqrypt[post-quantum]   # AISS-2 — ML-DSA-65 (Dilithium3)
-pip install piqrypt[all]            # Everything
+pip install piqrypt[all-bridges]    # All bridge dependencies
 ```
 
-### Framework Bridges (separate packages)
+### Framework Bridges (optional extras)
 
 ```bash
-pip install piqrypt-langchain       # LangChain / LangGraph
-pip install piqrypt-crewai          # CrewAI
-pip install piqrypt-autogen         # Microsoft AutoGen
-pip install piqrypt-openclaw        # OpenClaw
-pip install piqrypt-ollama          # Ollama local LLMs
-pip install piqrypt-ros             # ROS2 (requires ROS2 Humble+)
-pip install piqrypt-rpi             # Raspberry Pi edge agents
+pip install "piqrypt[langchain]"       # LangChain / LangGraph
+pip install "piqrypt[crewai]"          # CrewAI
+pip install "piqrypt[autogen]"         # Microsoft AutoGen
+pip install "piqrypt[openclaw]"        # OpenClaw
+pip install "piqrypt[ollama]"          # Ollama local LLMs
+pip install "piqrypt[ros]"             # ROS2 (requires ROS2 Humble+)
+pip install "piqrypt[rpi]"             # Raspberry Pi edge agents
 ```
 
 ### Verify installation
@@ -302,7 +302,7 @@ rotation_event = create_rotation_pcp_event(
 aiss.store_event(rotation_event)
 
 # Load complete history across rotation boundary
-from aiss.memory import load_full_history
+from aiss.history import load_full_history
 full_history = load_full_history(new_agent_id)
 # → events from both identities, in chronological order
 ```
@@ -376,12 +376,12 @@ for action in ["step_1", "step_2", "step_3"]:
 ### 5.5 AISS-2 — timestamped events (RFC 3161 TSA)
 
 ```python
-# Pro+ tier — requires pip install piqrypt[post-quantum]
-from aiss.tsa import stamp_with_tsa
+from aiss.rfc3161 import stamp_event_with_tsa
 
 event = aiss.stamp_event(private_key, agent_id, payload, previous_hash)
-event_with_tsa = stamp_with_tsa(event)
-# → adds "trusted_timestamp": { "token": "...", "tsa_url": "...", "verified": true }
+event_with_tsa = stamp_event_with_tsa(event)
+# → adds a detached "trusted_timestamp" (not covered by the event signatures);
+#   if the TSA is unreachable it is {"status": "pending", ...}
 ```
 
 TSA tokens create externally verifiable timestamps. A `FORK_AFTER_FINALIZATION` is detectable when a branch diverges after a TSA-anchored event.
@@ -462,7 +462,7 @@ aiss.store_event(event, agent_name="my_agent")
 events = aiss.load_events(agent_id=agent_id, agent_name="my_agent")
 
 # Load complete history including key rotations
-from aiss.memory import load_full_history
+from aiss.history import load_full_history
 full_history = load_full_history(agent_id)
 ```
 
@@ -496,18 +496,15 @@ stats = aiss.get_memory_stats()
 
 ```python
 # Unlock encrypted memory with passphrase
-aiss.unlock("my_agent", passphrase="my-strong-passphrase")
+aiss.unlock("my-strong-passphrase")
 
 events = aiss.load_events(agent_id=agent_id)
 
 # Always lock when done
-aiss.lock("my_agent")
-
-# Or use context manager
-from aiss.memory import MemorySession
-with MemorySession("my_agent", passphrase="...") as mem:
-    events = mem.load_events(agent_id)
+aiss.lock()
 ```
+
+A context manager for memory sessions is not available in this release.
 
 ---
 
@@ -567,7 +564,7 @@ The co-signed handshake event is signed by **both** agents over the same payload
 ### 9.1 Quickstart
 
 ```python
-from piqrypt_session import AgentSession
+from piqrypt.bridges.session import AgentSession
 
 # 1. Declare all agents in the pipeline
 session = AgentSession([
@@ -969,12 +966,18 @@ POST /api/vigil/agent-state        → receive VRS from Vigil
 
 ## 12. Framework Bridges
 
-Each bridge provides a drop-in wrapper that signs every agent action into the AISS chain without modifying application logic.
+Each bridge wraps a framework and records what the agent does as signed, hash-chained events in the AISS chain.
+
+Status per bridge (see also the table in the main README):
+
+- Checked at each release (since 1.11.3): MCP, LangChain, Hermes.
+- Under revision, not covered by release checks: CrewAI, Ollama, OpenClaw, Session.
+- Experimental: AutoGen, ROS2, Raspberry Pi.
 
 ### 12.1 LangChain
 
 ```python
-from piqrypt_langchain import PiQryptCallbackHandler, AuditedAgentExecutor
+from piqrypt.bridges.langchain import PiQryptCallbackHandler, AuditedAgentExecutor
 
 # Option 1: Callback handler (most powerful — attaches to any component)
 handler = PiQryptCallbackHandler(identity_file="~/.piqrypt/my_agent.json")
@@ -993,10 +996,12 @@ result = executor.invoke({"input": "analyse this portfolio"})
 # → every LLM call, tool call, and step signed automatically
 ```
 
+`PiQryptCallbackHandler` is checked on LangChain 0.3 and 1.x. `AuditedAgentExecutor` needs `langchain<1.0`.
+
 ### 12.2 CrewAI
 
 ```python
-from piqrypt_crewai import AuditedAgent, AuditedCrew
+from piqrypt.bridges.crewai import AuditedAgent, AuditedCrew
 
 researcher = AuditedAgent(
     role="Researcher",
@@ -1023,29 +1028,35 @@ result = crew.kickoff()
 ### 12.3 AutoGen
 
 ```python
-from piqrypt_autogen import AuditedConversableAgent, AuditedGroupChat
+from autogen import GroupChat
+from piqrypt.bridges.autogen import AuditedAssistant, AuditedUserProxy, AuditedGroupChat
 
-assistant = AuditedConversableAgent(
+assistant = AuditedAssistant(
     name="assistant",
     identity_file="~/.piqrypt/assistant.json",
     system_message="You are a helpful assistant.",
     llm_config={"model": "gpt-4"},
 )
 
-user = AuditedConversableAgent(
+user = AuditedUserProxy(
     name="user_proxy",
     identity_file="~/.piqrypt/user_proxy.json",
     human_input_mode="NEVER",
 )
 
-chat = AuditedGroupChat(agents=[assistant, user], messages=[])
+groupchat = GroupChat(agents=[assistant, user], messages=[])
+chat = AuditedGroupChat(
+    groupchat=groupchat,
+    llm_config={"model": "gpt-4"},
+    identity_file="~/.piqrypt/groupchat.json",
+)
 # → every message exchange co-signed
 ```
 
 ### 12.4 ROS2
 
 ```python
-from piqrypt_ros import AuditedNode
+from piqrypt.bridges.ros import AuditedNode
 from std_msgs.msg import String
 
 class MyRobot(AuditedNode):
@@ -1058,7 +1069,9 @@ class MyRobot(AuditedNode):
         self.pub = self.create_audited_publisher(String, "/cmd", 10)
 
         # Audited subscription — every received message is signed
-        self.sub = self.create_audited_subscription(String, "/sensor", 10)
+        self.sub = self.create_audited_subscription(
+            String, "/sensor", 10, callback=self.on_sensor
+        )
 
     def on_sensor(self, msg):
         # msg is automatically stamped on receipt
@@ -1069,33 +1082,33 @@ class MyRobot(AuditedNode):
 ### 12.5 Raspberry Pi
 
 ```python
-from piqrypt_rpi import AuditedRPiAgent
+from piqrypt.bridges.rpi import AuditedPiAgent
 
-agent = AuditedRPiAgent(
+agent = AuditedPiAgent(
     name="temperature_sensor",
     identity_file="~/.piqrypt/rpi_sensor.json",
 )
 
 # Stamp a sensor reading
-agent.stamp_reading("temperature", {"celsius": 23.4, "humidity": 61})
+agent.stamp_sensor("temperature", 23.4, "C")
 
-# Stamp a command execution
-agent.stamp_command("fan_on", {"speed": 80, "reason": "overheating"})
+# Stamp an actuator command
+agent.stamp_actuator("fan", "on", {"speed": 80, "reason": "overheating"})
 ```
 
 ### 12.6 Bridge compatibility matrix
 
-| Bridge | Works with Session | Works with Vigil | Works with TrustGate |
-|--------|-------------------|-----------------|---------------------|
-| LangChain | ✅ | ✅ | ✅ |
-| CrewAI | ✅ | ✅ | ✅ |
-| AutoGen | ✅ | ✅ | ✅ |
-| OpenClaw | ✅ | ✅ | ✅ |
-| Session | — | ✅ | ✅ |
-| MCP | ✅ | ✅ | ✅ |
-| Ollama | ✅ | ✅ | ⚠ planned |
-| ROS2 | ✅ | ✅ | ✅ |
-| RPi | ✅ | ✅ | ⚠ planned |
+| Bridge | Works with Session | Works with Vigil | TrustGate hook |
+|--------|-------------------|-----------------|----------------|
+| LangChain | ✅ | ✅ | present, does not block actions in this release |
+| CrewAI | ✅ | ✅ | present, does not block actions in this release |
+| AutoGen | ✅ | ✅ | present, does not block actions in this release |
+| OpenClaw | ✅ | ✅ | present, does not block actions in this release |
+| Session | — | ✅ | present, does not block actions in this release |
+| MCP | ✅ | ✅ | present, does not block actions in this release |
+| Ollama | ✅ | ✅ | present, does not block actions in this release |
+| ROS2 | ✅ | ✅ | present, does not block actions in this release |
+| RPi | ✅ | ✅ | present, does not block actions in this release |
 
 ---
 
@@ -1146,12 +1159,15 @@ piqrypt session-verify session_audit.json  # verifies cross-framework consistenc
 
 ```python
 # Programmatic verification
-from aiss.exports import verify_audit_export
+import json
+from aiss.exports import get_audit_summary, validate_audit_export
 
-result = verify_audit_export("audit.json")
-print(result["valid"])          # True
-print(result["event_count"])    # 47
-print(result["chain_hash"])     # sha256...
+with open("audit.json", encoding="utf-8") as f:
+    audit = json.load(f)
+
+print(validate_audit_export(audit))              # True
+summary = get_audit_summary(audit)
+print(summary["event_count"], summary["chain_hash"])  # 47 sha256...
 ```
 
 ### 13.4 Public verification registry
@@ -1180,14 +1196,13 @@ AISS-2 requires a Pro+ license (`piqrypt activate-license <key>`).
 ### 14.2 Generate AISS-2 identity
 
 ```python
-from aiss.crypto import dilithium
-from aiss.identity_aiss2 import generate_aiss2_identity
+from aiss.identity import create_agent_identity
 
-# Generate hybrid keypair: Ed25519 (AISS-1) + ML-DSA-65 (post-quantum)
-identity = generate_aiss2_identity(agent_name="my_pq_agent", passphrase="...")
-# → identity["aiss1"]["private_key"]  — Ed25519
-# → identity["aiss2"]["private_key"]  — ML-DSA-65
-# → identity["agent_id"]              — same derivation as AISS-1
+# Hybrid identity: Ed25519 (AISS-1) + ML-DSA-65 (post-quantum).
+# The passphrase is required (8 characters minimum) and protects both private keys.
+created = create_agent_identity("my_pq_agent", passphrase="a-long-passphrase", hybrid=True)
+# → created["agent_id"], created["key_path"] (Ed25519), created["pq_key_path"] (ML-DSA-65)
+# → raises FileExistsError if the agent already exists; the existing keys are not touched
 ```
 
 ### 14.3 Stamp with post-quantum signature + TSA
@@ -1195,13 +1210,15 @@ identity = generate_aiss2_identity(agent_name="my_pq_agent", passphrase="...")
 ```python
 from aiss.stamp_aiss2 import stamp_event_aiss2_hybrid
 
+# ed_key and pq_key: the two private keys of the hybrid identity, decrypted with the
+# passphrase (see aiss.key_store)
 event = stamp_event_aiss2_hybrid(
-    ed25519_private_key=identity["aiss1"]["private_key"],
-    dilithium_private_key=identity["aiss2"]["private_key"],
-    agent_id=identity["agent_id"],
+    private_key_ed25519=ed_key,
+    private_key_dilithium=pq_key,
+    agent_id=created["agent_id"],
     payload={"event_type": "critical_action"},
     previous_hash=prev_hash,
-    tsa=True,   # request RFC 3161 timestamp from configured TSA
+    tsa_stamp_after=True,   # request an RFC 3161 timestamp from the configured TSA
 )
 
 # event["signatures"]["post_quantum"]["algorithm"] → "ML-DSA-65"
@@ -1218,10 +1235,7 @@ If the TSA server is unreachable, AISS-2 implementations must:
 3. Retry anchoring within 24 hours
 4. Raise a `tsa_failure` Vigil alert if anchoring cannot be completed
 
-<!-- Pseudo-code : aiss.tsa n'existe pas. Utiliser aiss.stamp_event_with_tsa() de aiss.rfc3161. -->
 ```python
-# Pseudo-code — API de haut niveau prévue
-# API actuelle : from aiss.rfc3161 import stamp_event_with_tsa, TSAUnavailableError
 from aiss.rfc3161 import stamp_event_with_tsa, TSAUnavailableError
 
 try:
@@ -1236,10 +1250,7 @@ except TSAUnavailableError:
 
 Receiving implementations **MUST** reject events claiming `version: "AISS-2.0"` without the required fields:
 
-<!-- Pseudo-code : aiss.verify_aiss2 n'existe pas. Utiliser aiss.verify_aiss2_hybrid() -->
 ```python
-# Pseudo-code — vérification AISS-2 conformance
-# API actuelle : aiss.verify_aiss2_hybrid(event, identity)
 from aiss import verify_aiss2_hybrid
 
 try:

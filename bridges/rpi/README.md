@@ -1,5 +1,7 @@
 # piqrypt-rpi
 
+> **Status:** Experimental.
+
 **Cryptographic audit trail for Raspberry Pi edge agents.**
 
 [![PyPI](https://img.shields.io/pypi/v/piqrypt-rpi)](https://pypi.org/project/piqrypt-rpi/)
@@ -24,10 +26,13 @@ pip install piqrypt[rpi]
 ## Quickstart
 
 ```python
-from piqrypt_rpi import AuditedGPIO, AuditedPiAgent
+from piqrypt.bridges.rpi import AuditedGPIO, AuditedPiAgent
 
-# ── GPIO layer — low-level I/O audit ──────────────────────────────────────
-gpio = AuditedGPIO(identity_file="~/.piqrypt/rpi.json")
+# ── Agent layer — high-level AI decisions ─────────────────────────────────
+agent = AuditedPiAgent(identity_file="~/.piqrypt/rpi.json")
+
+# ── GPIO layer — low-level I/O audit (needs the agent) ────────────────────
+gpio = AuditedGPIO(agent)
 
 gpio.setup(18, gpio.OUT)
 gpio.output(18, gpio.HIGH)   # ← signed: pin, value, timestamp
@@ -35,13 +40,9 @@ val = gpio.input(24)         # ← signed: pin, value_hash
 
 gpio.cleanup()               # ← signed: cleanup event
 
-# ── Agent layer — high-level AI decisions ─────────────────────────────────
-agent = AuditedPiAgent(identity_file="~/.piqrypt/rpi.json")
-
 # Sensor readings — value hashed for privacy
 agent.stamp_sensor("temperature", 25.3, "celsius")
 agent.stamp_sensor("pressure", 1013.25, "hPa")
-agent.stamp_sensor_hashed("heart_rate", 72, "bpm")  # extra-sensitive: SHA-256 only
 
 # AI decision made on this Pi
 agent.stamp_decision("activate_cooling", {
@@ -63,45 +64,43 @@ agent.export_audit("edge_audit.json")
 
 ## What gets stamped
 
-| Event | Stamped data |
-|-------|-------------|
-| `gpio_setup` | pin, mode, timestamp |
-| `gpio_output` | pin, value, timestamp |
-| `gpio_input` | pin, value (or value_hash for sensitive) |
-| `gpio_event_detected` | pin, edge_type, timestamp |
-| `gpio_cleanup` | pins_cleaned, timestamp |
-| `sensor_reading` | sensor_name, unit, value (raw or hashed) |
-| `ai_decision` | decision_name, inputs_hash, action |
-| `actuator_command` | actuator_name, state, params_hash |
-| `system_metrics` | cpu_hash, ram_hash, temp_hash |
-| `network_event` | event_type, payload_hash |
-| `error` | error_type, message_hash |
+| Event | When |
+|-------|------|
+| `rpi_agent_init` | the agent is created |
+| `rpi_gpio_setup`, `rpi_gpio_output`, `rpi_gpio_input` | each GPIO operation on `AuditedGPIO` |
+| `rpi_gpio_interrupt_registered`, `rpi_gpio_interrupt` | edge detection registered, then triggered |
+| `rpi_gpio_cleanup` | `cleanup()` |
+| `rpi_sensor_reading` | `stamp_sensor()` |
+| `rpi_system_metrics` | `stamp_system_metrics()` |
+| `rpi_actuator_command` | `stamp_actuator()` |
+| `rpi_decision` | `stamp_decision()` |
+| `rpi_error` | `stamp_error()` |
+| `rpi_heartbeat` | periodic heartbeat, if `heartbeat_sec` is set |
 
 ---
 
 ## AuditedGPIO
 
-Drop-in replacement for `RPi.GPIO`:
+GPIO wrapper that stamps each operation (it uses `RPi.GPIO` when installed):
 
 ```python
-from piqrypt_rpi import AuditedGPIO
-import RPi.GPIO as GPIO  # original, for constants
+from piqrypt.bridges.rpi import AuditedGPIO, AuditedPiAgent
 
-gpio = AuditedGPIO(identity_file="~/.piqrypt/rpi.json")
-gpio.setmode(GPIO.BCM)
+agent = AuditedPiAgent(identity_file="~/.piqrypt/rpi.json")
+gpio = AuditedGPIO(agent)
 
-# All standard GPIO operations — signed
-gpio.setup(18, GPIO.OUT)
-gpio.setup(24, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+# GPIO operations — signed
+gpio.setup(18, gpio.OUT)
+gpio.setup(24, gpio.IN)
 
-gpio.output(18, GPIO.HIGH)
+gpio.output(18, gpio.HIGH)
 state = gpio.input(24)
 
 # Edge detection — callback wrapped automatically
 def on_button(channel):
     print(f"Button pressed on {channel}")
 
-gpio.add_event_detect(24, GPIO.FALLING, callback=on_button)
+gpio.add_event_detect(24, gpio.FALLING, callback=on_button)
 # Every trigger: signed event with pin, edge_type, timestamp
 
 gpio.cleanup()
@@ -112,16 +111,16 @@ gpio.cleanup()
 High-level agent for IoT/edge AI:
 
 ```python
-from piqrypt_rpi import AuditedPiAgent
+from piqrypt.bridges.rpi import AuditedPiAgent
 
 agent = AuditedPiAgent(
     agent_name="factory_sensor_01",
     identity_file="~/.piqrypt/factory_01.json",
 )
 
-# Medical example — raw value never stored
-agent.stamp_sensor_hashed("blood_pressure_systolic", 120, "mmHg")
-agent.stamp_sensor_hashed("blood_pressure_diastolic", 80, "mmHg")
+# Medical example
+agent.stamp_sensor("blood_pressure_systolic", 120, "mmHg")
+agent.stamp_sensor("blood_pressure_diastolic", 80, "mmHg")
 
 # Industrial example — decision audit trail
 agent.stamp_decision("emergency_shutdown", {
@@ -142,24 +141,10 @@ print(agent.event_count)      # 12
 print(agent.last_event_hash)  # sha256...
 ```
 
-## @stamp_loop — audit control loops
+## Control loops
 
-```python
-from piqrypt_rpi import stamp_loop
-
-@stamp_loop("control_loop_10hz", identity_file="~/.piqrypt/rpi.json")
-def control_loop():
-    temp = read_temperature()
-    humidity = read_humidity()
-    if temp > 28:
-        activate_fan()
-    return {"temp": round(temp, 1), "humidity": round(humidity, 1)}
-
-# Call at 10Hz — every iteration stamped: inputs_hash, result_hash
-while True:
-    control_loop()
-    time.sleep(0.1)
-```
+A `@stamp_loop` decorator is not available in this release. To audit a control loop,
+call `agent.stamp_sensor(...)` and `agent.stamp_actuator(...)` from inside it.
 
 ---
 
@@ -169,8 +154,8 @@ The powerful pattern: an LLM agent in the cloud sends commands to a RPi at the e
 Every command is cryptographically co-signed — in the LLM's memory AND in the RPi's memory.
 
 ```python
-from piqrypt_rpi import AuditedPiAgent
-from piqrypt_session import AgentSession
+from piqrypt.bridges.rpi import AuditedPiAgent
+from piqrypt.bridges.session import AgentSession
 import json, hashlib
 
 # Session: links cloud LLM ↔ edge RPi
