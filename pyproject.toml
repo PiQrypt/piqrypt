@@ -7,7 +7,7 @@ name = "piqrypt"
 version = "1.11.2"
 description = "Trust infrastructure for autonomous AI agents: identity, observability, governance"
 readme = "README.md"
-license = {text = "MIT (AISS spec/bridges) AND Apache-2.0 (cli) AND Elastic-2.0 (aiss/vigil/trustgate)"}
+license = {text = "MIT (AISS spec) AND Apache-2.0 (bridges, cli) AND Elastic-2.0 (aiss/vigil/trustgate)"}
 authors = [
     { name = "PiQrypt Inc.", email = "contact@piqrypt.com" }
 ]

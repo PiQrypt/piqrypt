@@ -112,7 +112,7 @@ You do **not** need a commercial license if you:
 
 ```
 — AISS specification remains MIT (open standard)
-— Bridges remain MIT/Apache-2.0 (no change)
+— Bridges remain Apache-2.0 (no change)
 — CLI remains Apache-2.0 (no change)
 — PiQrypt subscription tiers (Pro/Team/Business/Enterprise)
   are separate from the commercial license

@@ -332,7 +332,8 @@ PiQrypt sends a small anonymous usage event (random installation ID, version, ev
 
 | Component | License |
 |---|---|
-| AISS spec & bridges | MIT / Apache-2.0 |
+| AISS spec | MIT |
+| Framework bridges, CLI | Apache-2.0 |
 | PiQrypt Core, Vigil, TrustGate | Elastic License 2.0 (ELv2) |
 | Commercial (hosted/managed service) | [contact@piqrypt.com](mailto:contact@piqrypt.com) |
 
