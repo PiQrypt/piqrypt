@@ -766,7 +766,8 @@
 const SNIPPETS = {
   langchain: `<span class="kw">from</span> piqrypt.bridges.langchain <span class="kw">import</span> <span class="fn">PiQryptCallbackHandler</span>
 
-handler = <span class="fn">PiQryptCallbackHandler</span>(agent_name=<span class="str">"{name}"</span>)
+<span class="cm"># first, once: piqrypt init --name {name}</span>
+handler = <span class="fn">PiQryptCallbackHandler</span>(identity_file=<span class="str">"{name}"</span>)
 chain = your_chain.with_config(callbacks=[handler])`,
 
   crewai: `<span class="kw">from</span> piqrypt.bridges.crewai <span class="kw">import</span> <span class="fn">AuditedAgent</span> <span class="kw">as</span> Agent
@@ -793,7 +794,8 @@ assistant = <span class="fn">AuditedAssistant</span>(
         <span class="kw">return await</span> my_session.call_tool(tool_name, arguments)
 
 
-client = <span class="fn">MyClient</span>(agent_name=<span class="str">"{name}"</span>)
+<span class="cm"># first, once: piqrypt init --name {name}</span>
+client = <span class="fn">MyClient</span>(identity_file=<span class="str">"{name}"</span>)
 <span class="cm"># The class records calls; it does not open an MCP connection itself.</span>`,
 
   ollama: `<span class="kw">from</span> piqrypt.bridges.ollama <span class="kw">import</span> <span class="fn">AuditedOllama</span>
@@ -821,10 +823,10 @@ agent = <span class="fn">AuditedPiAgent</span>(
 };
 
 const SNIPPETS_PLAIN = {
-  langchain: `from piqrypt.bridges.langchain import PiQryptCallbackHandler\n\nhandler = PiQryptCallbackHandler(agent_name="{name}")\nchain = your_chain.with_config(callbacks=[handler])\n`,
+  langchain: `from piqrypt.bridges.langchain import PiQryptCallbackHandler\n\n# first, once: piqrypt init --name {name}\nhandler = PiQryptCallbackHandler(identity_file="{name}")\nchain = your_chain.with_config(callbacks=[handler])\n`,
   crewai:    `from piqrypt.bridges.crewai import AuditedAgent as Agent\n\nagent = Agent(\n    role="Analyst",\n    goal="...",\n    agent_name="{name}",\n)\n`,
   autogen:   `from piqrypt.bridges.autogen import AuditedAssistant\n\nassistant = AuditedAssistant(\n    name="{name}",\n    agent_name="{name}",\n)\n`,
-  mcp:       `from piqrypt.bridges.mcp import AuditedMCPClient\n\n\nclass MyClient(AuditedMCPClient):\n    async def _do_call_tool(self, tool_name, arguments):\n        # call your own MCP session here and return its result\n        return await my_session.call_tool(tool_name, arguments)\n\n\nclient = MyClient(agent_name="{name}")\n# The class records calls; it does not open an MCP connection itself.\n`,
+  mcp:       `from piqrypt.bridges.mcp import AuditedMCPClient\n\n\nclass MyClient(AuditedMCPClient):\n    async def _do_call_tool(self, tool_name, arguments):\n        # call your own MCP session here and return its result\n        return await my_session.call_tool(tool_name, arguments)\n\n\n# first, once: piqrypt init --name {name}\nclient = MyClient(identity_file="{name}")\n# The class records calls; it does not open an MCP connection itself.\n`,
   ollama:    `from piqrypt.bridges.ollama import AuditedOllama\n\nllm = AuditedOllama(\n    model="llama3.2",\n    agent_name="{name}",\n)\n`,
   ros2:      `from piqrypt.bridges.ros import AuditedNode\n\nclass MyNode(AuditedNode):\n    def __init__(self):\n        super().__init__("my_node", identity_file="{name}")\n`,
   rpi:       `from piqrypt.bridges.rpi import AuditedPiAgent\n\nagent = AuditedPiAgent(\n    name="{name}",\n    agent_name="{name}",\n)\n`,

@@ -1404,7 +1404,7 @@ function updateSnippet(){
     langchain:{
       pkg:'piqrypt[langchain]',
       imp:'from piqrypt.bridges.langchain import PiQryptCallbackHandler',
-      body:`handler = PiQryptCallbackHandler(\n    identity_file=<span class="snippet-str">"${name}.json"</span>\n)\n<span class="snippet-cm"># Attach to any LangChain component</span>\nllm = ChatOpenAI(callbacks=[handler])\nagent = AgentExecutor(agent=agent, tools=tools, callbacks=[handler])`
+      body:`handler = PiQryptCallbackHandler(\n    identity_file=<span class="snippet-str">"${name}"</span>\n)\n<span class="snippet-cm"># Attach to any LangChain component</span>\nchain = your_chain.with_config(callbacks=[handler])`
     },
     ollama:{
       pkg:'piqrypt[ollama]',
@@ -1414,7 +1414,7 @@ function updateSnippet(){
     mcp:{
       pkg:'piqrypt[mcp]',
       imp:'from piqrypt.bridges.mcp import AuditedMCPClient',
-      body:`<span class="snippet-kw">class</span> MyClient(AuditedMCPClient):\n    <span class="snippet-kw">async def</span> _do_call_tool(self, tool_name, arguments):\n        <span class="snippet-cm"># call your own MCP session here and return its result</span>\n        <span class="snippet-kw">return await</span> my_session.call_tool(tool_name, arguments)\n\nclient = MyClient(agent_name=<span class="snippet-str">"${name}"</span>)\n<span class="snippet-cm"># The class records calls; it does not open an MCP connection itself.</span>`
+      body:`<span class="snippet-kw">class</span> MyClient(AuditedMCPClient):\n    <span class="snippet-kw">async def</span> _do_call_tool(self, tool_name, arguments):\n        <span class="snippet-cm"># call your own MCP session here and return its result</span>\n        <span class="snippet-kw">return await</span> my_session.call_tool(tool_name, arguments)\n\nclient = MyClient(identity_file=<span class="snippet-str">"${name}"</span>)\n<span class="snippet-cm"># The class records calls; it does not open an MCP connection itself.</span>`
     },
     openclaw:{
       pkg:'piqrypt[openclaw]',

@@ -71,8 +71,7 @@ from piqrypt.bridges.langchain import PiQryptCallbackHandler
 
 handler = PiQryptCallbackHandler(
     identity_file="~/.piqrypt/analyst.json",  # persistent identity
-    # or auto-generate ephemeral identity:
-    # agent_name="analyst"
+    # without identity_file, a temporary key is used for this run only
 )
 
 # Works with any LangChain component

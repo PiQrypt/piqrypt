@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.11.3] - 2026-12-05
 
+### Security
+
+- `piqrypt init` wrote the private key in clear to `~/.piqrypt/<name>.json` even when a passphrase
+  was entered, while reporting the key as encrypted. All versions up to 1.11.2 that ship `init`
+  with a passphrase prompt are affected. The key now stays in the agent store
+  (`~/.piqrypt/agents/<name>/`), encrypted when a passphrase is given; `<name>.json` holds public
+  data and the key location only.
+- If you created an identity with `piqrypt init` before this release: consider its private key
+  exposed, whatever the prompt said. Create a new identity under a new name, then delete or secure
+  the old `~/.piqrypt/<name>.json` and any copy of it. The old agent folder also holds an event file
+  (`events/plain/*_genesis.json`) in a format that cannot be read: move it out of the folder if you
+  keep using that agent name.
+
 ### Changed (behaviour)
 
 - **Damaged state files and histories are refused.** A write on a damaged state file or history
@@ -21,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `piqrypt init`: the created identity can be loaded by the bridges by its name, and its first event
+  is stored in a readable format. An existing `<name>.json` is no longer overwritten.
+- `identity_file` accepts paths that start with `~`.
+- LangChain and MCP onboarding examples (CLI, onboarding page, Vigil) now sign with the agent
+  identity instead of a temporary key.
 - State files (events, registry, peers, alerts, TSI) are written under a lock, atomically, and
   read strictly.
 - `create_agent_identity` never overwrites an existing identity; creation is locked and rolled

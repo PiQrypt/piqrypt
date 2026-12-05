@@ -1648,7 +1648,7 @@ Vigil receives event (<10ms overhead)
 from langchain.agents import AgentExecutor
 from piqrypt.bridges.langchain import PiQryptCallbackHandler
 
-handler = PiQryptCallbackHandler(agent_name="my_agent")
+handler = PiQryptCallbackHandler(identity_file="my_agent")
 executor = AgentExecutor(agent=agent, callbacks=[handler])
 
 # Every LLM call, tool invocation, and chain step is automatically stamped.

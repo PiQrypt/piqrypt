@@ -58,7 +58,7 @@ SNIPPETS = {
     "langchain": """\
 from piqrypt.bridges.langchain import PiQryptCallbackHandler
 
-handler = PiQryptCallbackHandler(agent_name="{name}")
+handler = PiQryptCallbackHandler(identity_file="{name}")
 chain = your_chain.with_config(callbacks=[handler])
 """,
     "crewai": """\
@@ -88,7 +88,7 @@ class MyClient(AuditedMCPClient):
         return await my_session.call_tool(tool_name, arguments)
 
 
-client = MyClient(agent_name="{name}")
+client = MyClient(identity_file="{name}")
 # The class records calls; it does not open an MCP connection itself.
 """,
     "ollama": """\
@@ -432,73 +432,73 @@ def cmd_init(args):
         pass
 
     # ── Génération des clés ───────────────────────────────────────────────────
+    piqrypt_dir = Path.home() / ".piqrypt"
+    identity_path = piqrypt_dir / f"{agent_name}.json"
+    if identity_path.exists():
+        print()
+        print(red(f"  ✗ Le fichier existe déjà : {identity_path}"))
+        print(dim("  Il n'est pas modifié. Choisissez un autre nom, ou déplacez ce fichier."))
+        print()
+        return 1
+
     print()
     print(f"  {dim('Génération des clés Ed25519...')}", end="", flush=True)
 
+    # Même mécanisme que `piqrypt identity create` : la clé reste dans le magasin
+    # de l'agent (chiffrée si une passphrase est donnée), chargeable par son nom.
     try:
         import aiss
-        from aiss import generate_keypair, derive_agent_id
-        private_key_bytes, public_key_bytes = generate_keypair()
-        agent_id = derive_agent_id(public_key_bytes)
-
-        private_b64 = aiss.crypto.ed25519.encode_base64(private_key_bytes)
-        public_b64  = aiss.crypto.ed25519.encode_base64(public_key_bytes)
+        result = aiss.create_agent_identity(
+            agent_name=agent_name, passphrase=passphrase, tier=aiss.get_tier()
+        )
     except Exception as e:
         print(red(f" ✗\n  Erreur : {e}"))
         return 1
 
+    agent_id = result["agent_id"]
     print(green(" ✓"))
 
-    # ── Écriture du fichier identité ──────────────────────────────────────────
-    piqrypt_dir = Path.home() / ".piqrypt"
-    piqrypt_dir.mkdir(parents=True, exist_ok=True)
-    identity_path = piqrypt_dir / f"{agent_name}.json"
-
+    # ── Fiche d'identité (données publiques et emplacement de la clé) ─────────
     import datetime as _dt
     identity_doc = {
-        "agent_name":  agent_name,
-        "agent_id":    agent_id,
-        "public_key":  public_b64,
-        "private_key": private_b64,
-        "algorithm":   "Ed25519",
-        "created_at":  _dt.datetime.utcnow().isoformat() + "Z",
-        "bridge":      bridge_id,
+        "agent_name": agent_name,
+        "agent_id":   agent_id,
+        "public_key": result["identity"]["public_key"],
+        "algorithm":  "Ed25519",
+        "created_at": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "bridge":     bridge_id,
+        "key_path":   str(result["key_path"]),
+        "encrypted":  result["encrypted"],
+        "identity":   result["identity"],
     }
 
-    if passphrase:
-        try:
-            encrypted = aiss.crypto.ed25519.encrypt_private_key(private_key_bytes, passphrase)
-            identity_doc["private_key"] = encrypted
-            identity_doc["encrypted"] = True
-        except Exception:
-            pass
-
     try:
-        with open(identity_path, "w", encoding="utf-8") as f:
+        piqrypt_dir.mkdir(parents=True, exist_ok=True)
+        with open(identity_path, "x", encoding="utf-8") as f:
             json.dump(identity_doc, f, indent=2)
         print(f"  {green('✓')} Identité    : {dim(str(identity_path))}")
     except Exception as e:
-        print(red(f"  ✗ Impossible d'écrire l'identité : {e}"))
+        print(red(f"  ✗ Impossible d'écrire la fiche d'identité : {e}"))
         return 1
 
     print(f"  {green('✓')} Agent ID    : {cyan(agent_id[:24])}...")
-    print(f"  {green('✓')} Clé         : {'🔒 chiffrée' if passphrase else dim('non chiffrée')}")
+    key_state = '🔒 chiffrée' if result['encrypted'] else dim('non chiffrée')
+    print(f"  {green('✓')} Clé         : {key_state}")
     print(f"  {green('✓')} Bridge      : {bridge_label}")
+    if result["encrypted"]:
+        print(yellow("  ⚠  Définissez PIQRYPT_PASSPHRASE avant de lancer votre code."))
 
     # Genesis event — makes the agent immediately visible in Vigil
     try:
         from aiss import stamp_genesis_event
-        from aiss.agent_registry import init_agent_dirs, register_agent
-        _agent_dir = init_agent_dirs(agent_name)
-        register_agent(agent_name, agent_id)
-        _genesis = stamp_genesis_event(private_key_bytes, public_key_bytes, agent_id, {
-            "bridge": bridge_id,
-            "created_via": "piqrypt init",
-        })
-        _plain_dir = _agent_dir / "events" / "plain"
-        _events_file = _plain_dir / f"{_genesis['timestamp']}_genesis.json"
-        with open(_events_file, "w", encoding="utf-8") as _f:
-            _f.write(json.dumps(_genesis))
+        from aiss.identity_session import IdentitySession
+        _unlock_pp = passphrase if result["encrypted"] else None
+        with IdentitySession().unlock(agent_name, _unlock_pp) as _session:
+            _genesis = stamp_genesis_event(
+                _session.private_key, _session.public_key, agent_id,
+                {"bridge": bridge_id, "created_via": "piqrypt init"},
+            )
+            aiss.store_event(_genesis, agent_name=agent_name)
     except Exception as e:
         print(yellow(f"  ⚠  Agent not yet visible in Vigil ({e})"))
 
@@ -512,6 +512,9 @@ def cmd_init(args):
     for line in snippet.splitlines():
         print(f"  {cyan(line)}")
     print(bold(f"  {'━' * 44}"))
+    if bridge_id in ("crewai", "autogen", "ollama", "ros2", "rpi"):
+        print(yellow("  ⚠  Bridge en cours de révision : "
+                     "ce snippet ne signe pas encore avec cette identité."))
 
     copied = _copy_to_clipboard(snippet)
     if copied:

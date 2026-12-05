@@ -65,8 +65,7 @@ planner_id = aiss.derive_agent_id(planner_pub)
 
 # Attach PiQrypt to the LangChain agent via callback
 from bridges.langchain import PiQryptCallbackHandler
-planner_identity = {"agent_id": planner_id, "private_key": planner_key, "public_key": planner_pub}
-lc_handler = PiQryptCallbackHandler(identity=planner_identity)
+lc_handler = PiQryptCallbackHandler(private_key=planner_key, agent_id=planner_id)
 # → attach to your LangChain executor: AgentExecutor(..., callbacks=[lc_handler])
 
 # ── Agent 2: AutoGen executor ─────────────────────────────────────────────────

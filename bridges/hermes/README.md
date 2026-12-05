@@ -50,7 +50,7 @@ PiQrypt needs to know which agent identity to use for signing. Two options:
 
 **Option 1 — Named agent (recommended)**
 ```bash
-piqrypt init --name hermes     # creates the identity
+piqrypt identity create --name hermes   # creates the identity
 export PIQRYPT_AGENT_NAME=hermes
 export PIQRYPT_PASSPHRASE=...  # only if the key is encrypted
 ```

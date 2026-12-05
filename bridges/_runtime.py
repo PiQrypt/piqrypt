@@ -74,7 +74,7 @@ def _resolve_from_file(identity_file: str) -> Tuple[bytes, bytes, str, Optional[
     passphrase = os.environ.get("PIQRYPT_PASSPHRASE")
 
     expected_id = None
-    p = Path(identity_file)
+    p = Path(identity_file).expanduser()
     if p.suffix == ".json" and p.exists():
         try:
             data = json.loads(p.read_text(encoding="utf-8"))
