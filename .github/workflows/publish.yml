@@ -45,9 +45,48 @@ jobs:
           name: dist
           path: dist/
 
+  gate:
+    name: Installed wheel check
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+        python: ["3.9", "3.10", "3.11", "3.12"]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Download dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Check the built wheel in a clean environment
+        shell: bash
+        run: |
+          python -m venv "$RUNNER_TEMP/gate"
+          PY="$RUNNER_TEMP/gate/bin/python"
+          if [ -d "$RUNNER_TEMP/gate/Scripts" ]; then PY="$RUNNER_TEMP/gate/Scripts/python.exe"; fi
+          WHEEL=$(ls dist/*.whl)
+          EXTRAS=langchain
+          if [ "${{ matrix.python }}" != "3.9" ]; then EXTRAS=langchain,mcp; fi
+          "$PY" -m pip install --upgrade pip
+          "$PY" -m pip install "${WHEEL}[${EXTRAS}]"
+          "$PY" -I -X utf8 scripts/release_smoke.py
+          "$PY" -I -X utf8 scripts/check_docs.py
+
   publish:
     name: Publish to PyPI (Trusted Publisher / OIDC)
-    needs: build
+    needs: [build, gate]
     runs-on: ubuntu-latest
     environment:
       name: pypi

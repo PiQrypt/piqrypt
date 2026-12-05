@@ -63,6 +63,16 @@ jobs:
             --piqrypt-version "$PIQRYPT_VERSION" \
             --dry-run "$DRY_RUN"
 
+      - name: Verify the synced standard package before pushing
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        run: |
+          cp -r aiss-standard "$RUNNER_TEMP/aiss-standard"
+          python -m venv "$RUNNER_TEMP/std"
+          "$RUNNER_TEMP/std/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/std/bin/python" -m pip install "pytest<9" pytest-cov "$RUNNER_TEMP/aiss-standard"
+          (cd "$RUNNER_TEMP/aiss-standard" && "$RUNNER_TEMP/std/bin/python" -m pytest -q)
+          "$RUNNER_TEMP/std/bin/python" -I piqrypt/scripts/standard_smoke.py
+
       # ── 5. Commit et push ─────────────────────────────────────────────────
       - name: Commit and push to aiss-standard
         if: ${{ github.event.inputs.dry_run != 'true' }}
