@@ -368,11 +368,17 @@ def create_rotation_pcp_event(
     event["signature"] = ed25519.encode_base64(signature)
 
     if store_in_memory:
+        from aiss import statefile
+        from aiss.memory import store_event
         try:
-            from aiss.memory import store_event
             store_event(event)
-        except Exception:
-            pass  # Memory may not be initialized
+        except statefile.StateFileError:
+            raise
+        except Exception as exc:
+            logger.warning(
+                f"[Identity] Rotation event was NOT stored ({type(exc).__name__}: {exc}). "
+                f"The caller must keep the returned event."
+            )
 
     return event
 
