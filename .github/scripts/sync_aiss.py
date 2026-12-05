@@ -46,6 +46,7 @@ AISS_CORE_FILES: List[Tuple[str, str]] = [
     ("aiss/index.py",                "aiss/index.py"),
     ("aiss/logger.py",               "aiss/logger.py"),
     ("aiss/agent_registry.py",       "aiss/agent_registry.py"),
+    ("aiss/statefile.py",            "aiss/statefile.py"),
     ("aiss/bridge_protocol.py",      "aiss/bridge_protocol.py"),
     ("aiss/agent_identity.py",  "aiss/agent_identity.py"),
     ("aiss/tsa_token.py",           "aiss/tsa_token.py"),
