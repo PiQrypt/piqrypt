@@ -141,6 +141,9 @@ def cmd_identity_create(args):
                 passphrase=passphrase,
                 tier=aiss.get_tier(),
             )
+    except FileExistsError as e:
+        print(f"❌ {e}", file=sys.stderr)
+        sys.exit(1)
     except Exception as e:
         print(f"❌ Erreur : {e}", file=sys.stderr if hybrid else sys.stdout)
         if hybrid:

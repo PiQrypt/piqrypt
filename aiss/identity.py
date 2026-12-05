@@ -413,7 +413,12 @@ def create_agent_identity(
     Raises:
         ValueError: Si agent_name est vide ou invalide, ou (hybrid) si la
                     passphrase est absente ou trop courte
-        FileExistsError: (hybrid) si l'agent possède déjà une identité ou des clés
+        FileExistsError: si l'agent possède déjà une identité ou des clés
+                    (identity.json, private.key.json, private.key.enc ou
+                    private_pq.key.enc). La clé existante n'est pas modifiée ;
+                    choisissez un autre nom.
+        StateFileUnreadable: (AISS-1, mode par défaut) si le registre est abîmé ;
+                    rien n'est créé.
     """
     if not agent_name or not agent_name.strip():
         raise ValueError("Le nom de l'agent ne peut pas être vide")
@@ -431,46 +436,94 @@ def create_agent_identity(
     identity = export_identity(agent_id, public_key, metadata=metadata)
 
     # Créer la structure de répertoires
-    from aiss.agent_registry import init_agent_dirs, register_agent, get_agent_dir
+    from aiss import statefile
+    from aiss.agent_registry import (
+        init_agent_dirs, register_agent, get_agent_dir, REGISTRY_FILE,
+        _load_registry_strict,
+    )
 
     if base_dir is not None:
         # Mode test : stockage dans base_dir/agents/<agent_name>/
         agent_dir = Path(base_dir) / "agents" / agent_name
-        agent_dir.mkdir(parents=True, exist_ok=True)
+        lock_target = Path(base_dir) / "identity-create"
     else:
-        init_agent_dirs(agent_name)
         agent_dir = get_agent_dir(agent_name)
+        lock_target = REGISTRY_FILE
 
-    # Sauvegarder identity.json
     identity_path = agent_dir / "identity.json"
-    identity_path.write_text(json.dumps(identity, indent=2))
-    identity_path.chmod(0o644)
-
-    # Sauvegarder la clé privée
-    if passphrase:
-        from aiss.key_store import save_encrypted_key
-        key_path = agent_dir / "private.key.enc"
-        save_encrypted_key(private_key, passphrase, key_path)
-        encrypted = True
-    else:
-        from aiss.key_store import save_plaintext_key
-        key_path = agent_dir / "private.key.json"
-        save_plaintext_key(private_key, key_path)
-        encrypted = False
-        if tier == "pro":
-            logger.warning(
-                f"[Identity] Clé de '{agent_name}' non chiffrée en Pro tier. "
-                f"Utilisez piqrypt identity secure pour chiffrer."
-            )
-
-    # Enregistrer dans le registre (sauf en mode base_dir test)
+    candidate_dirs = [agent_dir.parent.parent, agent_dir.parent, agent_dir]
     if base_dir is None:
-        register_agent(
-            agent_name=agent_name,
-            agent_id=agent_id,
-            tier=tier,
-            metadata=metadata,
-        )
+        events_dir = agent_dir / "events"
+        candidate_dirs += [events_dir, events_dir / "plain", events_dir / "encrypted",
+                           agent_dir / "keys", agent_dir / "tsi"]
+
+    # Vérifier, écrire et enregistrer sous un même verrou : jamais d'écrasement.
+    with statefile.locked(lock_target):
+        if base_dir is None:
+            _load_registry_strict()  # registre abîmé : échec avant toute écriture
+        for existing_name in ("identity.json", "private.key.json",
+                              "private.key.enc", "private_pq.key.enc"):
+            if (agent_dir / existing_name).exists():
+                raise FileExistsError(
+                    f"L'agent '{agent_name}' possède déjà une identité "
+                    f"({existing_name} présent dans {agent_dir}). La clé existante n'a pas "
+                    f"été modifiée ; choisissez un autre nom."
+                )
+
+        pre_existing = {d for d in candidate_dirs if d.exists()}
+        created_files = []
+        try:
+            if base_dir is not None:
+                agent_dir.mkdir(parents=True, exist_ok=True)
+            else:
+                init_agent_dirs(agent_name)
+
+            # Sauvegarder identity.json
+            created_files.append(identity_path)
+            identity_path.write_text(json.dumps(identity, indent=2))
+            identity_path.chmod(0o644)
+
+            # Sauvegarder la clé privée
+            if passphrase:
+                from aiss.key_store import save_encrypted_key
+                key_path = agent_dir / "private.key.enc"
+                created_files += [key_path, key_path.parent / (key_path.name + ".tmp")]
+                save_encrypted_key(private_key, passphrase, key_path)
+                encrypted = True
+            else:
+                from aiss.key_store import save_plaintext_key
+                key_path = agent_dir / "private.key.json"
+                created_files += [key_path, key_path.parent / (key_path.name + ".tmp")]
+                save_plaintext_key(private_key, key_path)
+                encrypted = False
+                if tier == "pro":
+                    logger.warning(
+                        f"[Identity] Clé de '{agent_name}' non chiffrée en Pro tier. "
+                        f"Utilisez piqrypt identity secure pour chiffrer."
+                    )
+
+            # Enregistrer dans le registre (sauf en mode base_dir test)
+            if base_dir is None:
+                register_agent(
+                    agent_name=agent_name,
+                    agent_id=agent_id,
+                    tier=tier,
+                    metadata=metadata,
+                )
+        except BaseException:
+            # Retire uniquement ce que cet appel a créé (jamais de rmtree).
+            for created in created_files:
+                try:
+                    created.unlink()
+                except OSError:
+                    pass
+            for d in sorted((d for d in candidate_dirs if d not in pre_existing),
+                            key=lambda p: len(p.parts), reverse=True):
+                try:
+                    d.rmdir()
+                except OSError:
+                    pass
+            raise
 
     logger.info(
         f"[Identity] Agent '{agent_name}' créé — "

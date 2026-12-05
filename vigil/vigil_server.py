@@ -1055,6 +1055,8 @@ class VIGILHandler(BaseHTTPRequestHandler):
                 "key_path":           result["key_path"],
                 "created_at":         result["created_at"],
             })
+        except FileExistsError as e:
+            self._send_error(409, str(e))
         except Exception as e:
             log.error("[Vigil] create_agent failed: %s", e)
             self._send_error(500, str(e))
