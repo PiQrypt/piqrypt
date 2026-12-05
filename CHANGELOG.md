@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.11.3] - 2026-12-05
+
+### Changed (behaviour)
+
+- **Damaged state files and histories are refused.** A write on a damaged state file or history
+  now raises an exception and leaves the file untouched.
+- **Creating an agent whose name already exists** raises `FileExistsError` (CLI exit code 1,
+  Vigil HTTP 409). A key is never overwritten.
+- **State files are written with mode 0600** on POSIX, including files that were 0644.
+- **Appending an event** costs about 5 ms with 100 events in the monthly history and about 120 ms
+  with 10,000 (about 80 ms in 1.11.2 at that size).
+
+### Fixed
+
+- State files (events, registry, peers, alerts, TSI) are written under a lock, atomically, and
+  read strictly.
+- `create_agent_identity` never overwrites an existing identity; creation is locked and rolled
+  back on failure.
+- First-time master key creation is locked and written atomically.
+- A key rotation event that cannot be stored is reported instead of being swallowed.
+- Co-signed A2A handshake signatures are written in base64, so `verify_chain` accepts them.
+- `certify_timestamp` calls `rfc3161.request_timestamp`, with the network fallback kept.
+- `compute_vrs` passes `persist` and `current_time` to `compute_tsi` by keyword; an unavailable
+  TSI is logged and flagged.
+- `compute_event_hash` is exported from the `piqrypt` package.
+- Bridges: shared runtime with strict identity resolution, strict history reads and an atomic
+  payload link; the LangChain handler tolerates `serialized=None` and fails closed. `append_stamped_event`
+  is the single locked way a bridge extends a chain.
+
+### Added
+
+- `piqrypt.bridges.<name>` import path for every bridge (`bridges.<name>` still works).
+- Checks of the installed wheel (Linux and Windows, Python 3.9 to 3.12) and of the synced
+  standard package before publication.
+- The bridges warn at initialisation that blocking an action through a bridge is not effective.
+
+### Documentation
+
+- Install commands, imports and bridge status now match what the package provides; examples that
+  used names that do not exist were rewritten.
+- The bridges licence is stated as Apache-2.0 from this version.
+- The TrustGate hook in the bridges does not block actions in this release.
+
+---
+
 ## [1.11.2] - 2026-11-26
 
 ### Fixed

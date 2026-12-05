@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "piqrypt"
-version = "1.11.2"
+version = "1.11.3"
 description = "Trust infrastructure for autonomous AI agents: identity, observability, governance"
 readme = "README.md"
 license = {text = "MIT (AISS spec) AND Apache-2.0 (bridges, cli) AND Elastic-2.0 (aiss/vigil/trustgate)"}

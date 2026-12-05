@@ -1,7 +1,7 @@
 # Telemetry System
 
-**Version:** 1.11.2
-**Date:** 2026-11-04
+**Version:** 1.11.3
+**Date:** 2026-12-05
 **Status:** Current
 
 ---
@@ -121,7 +121,7 @@ The installation ID is a random, persistent identifier. It is not linked to a pe
 ---
 
 **Last Updated:** 2026-10-25
-**Version:** 1.11.2
+**Version:** 1.11.3
 
 ---
 

@@ -49,7 +49,7 @@ TELEMETRY_ENDPOINT = os.getenv(
 )
 
 # ── Version ──────────────────────────────────────────────────────────────────
-_VERSION = "1.11.2"
+_VERSION = "1.11.3"
 
 # ── System fingerprint (computed once at import) ─────────────────────────────
 _os_name   = platform.system()    # Linux / Windows / Darwin
