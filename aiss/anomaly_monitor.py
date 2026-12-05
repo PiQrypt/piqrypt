@@ -308,11 +308,14 @@ def compute_vrs(
     tsi_details: Dict[str, Any] = {}
     try:
         from aiss.tsi_engine import compute_tsi
-        tsi_result = compute_tsi(agent_id, ts_score, current_time)
+        # persist=True on purpose: this keeps the current behaviour. Several callers
+        # use compute_vrs(persist=False) and the stability baseline is only fed here.
+        tsi_result = compute_tsi(agent_id, ts_score, persist=True, current_time=current_time)
         tsi_state   = tsi_result.get("tsi_state", tsi_result.get("state", "STABLE"))
         tsi_details = tsi_result
     except Exception as e:
-        logger.debug(f"[Vigil] TSI non disponible pour {agent_name}: {e}")
+        logger.warning(f"[Vigil] TSI non disponible pour {agent_name} ({agent_id}): {e}")
+        tsi_details = {"unavailable": True, "reason": f"{type(e).__name__}: {e}"}
 
     tsi_weight      = TSI_WEIGHTS.get(tsi_state, 0.0)
     tsi_contribution = VRS_WEIGHT_TSI * tsi_weight
